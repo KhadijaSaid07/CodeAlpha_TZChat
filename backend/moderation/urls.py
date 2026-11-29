@@ -3,6 +3,8 @@ from django.urls import path
 from .views import (
     AdminAnalyticsView,
     AdminChangePasswordView,
+    AdminContactMessageDetailView,
+    AdminContactMessageListView,
     AdminGroupDetailView,
     AdminGroupListView,
     AdminLoginView,
@@ -36,6 +38,8 @@ urlpatterns = [
     path("login/", AdminLoginView.as_view(), name="admin-login"),
     path("logout/", AdminLogoutView.as_view(), name="admin-logout"),
     path("contact/", PublicContactMessageView.as_view(), name="public-contact"),
+    path("contacts/", AdminContactMessageListView.as_view(), name="admin-contacts"),
+    path("contacts/<int:pk>/", AdminContactMessageDetailView.as_view(), name="admin-contact-detail"),
     path("stats/", AdminStatsView.as_view(), name="admin-stats"),
     path("analytics/", AdminAnalyticsView.as_view(), name="admin-analytics"),
     path("users/", AdminUserListView.as_view(), name="admin-users"),

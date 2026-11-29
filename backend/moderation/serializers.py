@@ -2,7 +2,7 @@ from rest_framework import serializers
 
 from accounts.models import User
 
-from .models import AdminNotification, AuditLog, Report, SystemSetting, UserActivity
+from .models import AdminNotification, AuditLog, ContactMessage, Report, SystemSetting, UserActivity
 
 
 class ReportCreateSerializer(serializers.ModelSerializer):
@@ -168,6 +168,13 @@ class AdminNotificationSerializer(serializers.ModelSerializer):
     class Meta:
         model = AdminNotification
         fields = ("id", "notification_type", "message", "related_path", "is_read", "created_at")
+
+
+class ContactMessageSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ContactMessage
+        fields = ("id", "email", "contact", "description", "is_read", "is_resolved", "created_at")
+        read_only_fields = ("id", "email", "contact", "description", "created_at")
 
 
 class SystemSettingSerializer(serializers.ModelSerializer):

@@ -31,7 +31,7 @@ from posts.models import Comment, Like, Post
 from posts.serializers import PostSerializer
 
 from .audit import record_audit_log
-from .models import AdminNotification, AuditLog, Report, SystemSetting, UserActivity
+from .models import AdminNotification, AuditLog, ContactMessage, Report, SystemSetting, UserActivity
 from .pdf_utils import generate_reports_pdf
 from .permissions import IsAdminOrSuperAdmin, IsSuperAdmin, has_admin_permission
 from .serializers import (
@@ -40,6 +40,7 @@ from .serializers import (
     AdminRoleUpdateSerializer,
     AdminUserSerializer,
     AuditLogSerializer,
+    ContactMessageSerializer,
     PostModerateSerializer,
     ReportAssignSerializer,
     ReportCreateSerializer,
@@ -974,6 +975,12 @@ class PublicContactMessageView(APIView):
         if not description:
             return Response({"detail": "Please write your message or description."}, status=status.HTTP_400_BAD_REQUEST)
 
+        msg_obj = ContactMessage.objects.create(
+            email=email,
+            contact=contact,
+            description=description,
+        )
+
         contact_part = f" ({contact})" if contact else ""
         full_msg = f"Contact from {email}{contact_part}: {description}"[:255]
 
@@ -987,14 +994,80 @@ class PublicContactMessageView(APIView):
                     recipient=admin_user,
                     notification_type=AdminNotification.TYPE_SYSTEM,
                     message=full_msg,
+                    related_path="/admin/contacts",
                 )
                 for admin_user in admins
             ]
         )
         return Response(
-            {"message": "Thank you! Your message has been sent to the TZChat team."},
+            {
+                "id": msg_obj.id,
+                "message": "Thank you! Your message has been sent to the TZChat team.",
+            },
             status=status.HTTP_201_CREATED,
         )
+
+
+class AdminContactMessageListView(APIView):
+    """List all landing-page contact messages for Admins & Super Admins."""
+
+    permission_classes = [IsAdminOrSuperAdmin]
+
+    @extend_schema(
+        tags=["Administration"],
+        summary="List all landing-page contact messages",
+        responses={200: ContactMessageSerializer(many=True)},
+    )
+    def get(self, request):
+        qs = ContactMessage.objects.all()
+        q = (request.query_params.get("q") or "").strip()
+        if q:
+            qs = qs.filter(
+                Q(email__icontains=q) | Q(contact__icontains=q) | Q(description__icontains=q)
+            )
+        filter_status = request.query_params.get("status")
+        if filter_status == "unread":
+            qs = qs.filter(is_read=False)
+        elif filter_status == "resolved":
+            qs = qs.filter(is_resolved=True)
+        elif filter_status == "open":
+            qs = qs.filter(is_resolved=False)
+
+        unread_count = ContactMessage.objects.filter(is_read=False).count()
+        return Response(
+            {
+                "unread_count": unread_count,
+                "results": ContactMessageSerializer(qs[:200], many=True).data,
+            }
+        )
+
+
+class AdminContactMessageDetailView(APIView):
+    """Update (mark read/resolved) or delete a landing-page contact message."""
+
+    permission_classes = [IsAdminOrSuperAdmin]
+
+    def patch(self, request, pk):
+        msg = get_object_or_404(ContactMessage, pk=pk)
+        updated_fields = []
+        if "is_read" in request.data:
+            msg.is_read = bool(request.data["is_read"])
+            updated_fields.append("is_read")
+        if "is_resolved" in request.data:
+            msg.is_resolved = bool(request.data["is_resolved"])
+            if msg.is_resolved and not msg.is_read:
+                msg.is_read = True
+                if "is_read" not in updated_fields:
+                    updated_fields.append("is_read")
+            updated_fields.append("is_resolved")
+        if updated_fields:
+            msg.save(update_fields=updated_fields)
+        return Response(ContactMessageSerializer(msg).data)
+
+    def delete(self, request, pk):
+        msg = get_object_or_404(ContactMessage, pk=pk)
+        msg.delete()
+        return Response({"message": "Contact message deleted."})
 
 
 class AdminChangePasswordView(APIView):

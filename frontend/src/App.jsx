@@ -6,6 +6,7 @@ import { CallProvider } from "./context/CallContext";
 import { ToastProvider } from "./context/ToastContext";
 import AdminAnalyticsPage from "./pages/admin/AdminAnalyticsPage";
 import AdminAuditLogsPage from "./pages/admin/AdminAuditLogsPage";
+import AdminContactsPage from "./pages/admin/AdminContactsPage";
 import AdminDashboardPage from "./pages/admin/AdminDashboardPage";
 import AdminGroupsPage from "./pages/admin/AdminGroupsPage";
 import AdminMessagesPage from "./pages/admin/AdminMessagesPage";
@@ -114,6 +115,7 @@ export default function App() {
               <Route path="/admin/messages" element={<AdminMessagesPage />} />
               <Route path="/admin/groups" element={<AdminGroupsPage />} />
               <Route path="/admin/reports" element={<AdminReportsPage />} />
+              <Route path="/admin/contacts" element={<AdminContactsPage />} />
               <Route path="/admin/user-activities" element={<AdminUserActivitiesPage />} />
               <Route path="/admin/audit-logs" element={<AdminAuditLogsPage />} />
               <Route path="/admin/analytics" element={<AdminAnalyticsPage />} />

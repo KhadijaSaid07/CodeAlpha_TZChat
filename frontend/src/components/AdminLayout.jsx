@@ -13,6 +13,7 @@ const PAGE_TITLES = {
   "/admin/messages": "Messaging Management",
   "/admin/groups": "Group Management",
   "/admin/reports": "Reports Management",
+  "/admin/contacts": "Contact Messages",
   "/admin/user-activities": "All User Activities",
   "/admin/audit-logs": "Audit Logs",
   "/admin/analytics": "Analytics & Reports",
@@ -259,6 +260,10 @@ export default function AdminLayout() {
               <span>🚩</span>{!collapsed && <span>Reports</span>}
             </NavLink>
           )}
+
+          <NavLink to="/admin/contacts" className={({ isActive }) => `admin-nav-item ${isActive ? "active" : ""}`} onClick={() => setMobileOpen(false)}>
+            <span>✉️</span>{!collapsed && <span>Contact Messages</span>}
+          </NavLink>
 
           {can("can_view_activities") && (
             <NavLink to="/admin/user-activities" className={({ isActive }) => `admin-nav-item ${isActive ? "active" : ""}`} onClick={() => setMobileOpen(false)}>

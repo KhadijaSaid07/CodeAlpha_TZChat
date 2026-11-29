@@ -214,3 +214,20 @@ class SystemSetting(models.Model):
 
     def __str__(self):
         return f"SystemSetting({self.site_name})"
+
+
+class ContactMessage(models.Model):
+    """Contact inquiry submitted from the public landing page for administrators."""
+
+    email = models.EmailField()
+    contact = models.CharField(max_length=80, blank=True)
+    description = models.TextField()
+    is_read = models.BooleanField(default=False)
+    is_resolved = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"ContactMessage({self.email} at {self.created_at:%Y-%m-%d})"
