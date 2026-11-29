@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { apiRequest, apiUrl } from "../api/client";
 import UserAvatar from "../components/UserAvatar";
 import { useAuth } from "../context/AuthContext";
+import { cacheGet, cacheSet } from "../utils/offlineDb";
 
 function formatShortTime(iso) {
   if (!iso) return "";
@@ -24,11 +25,12 @@ function formatShortTime(iso) {
 export default function MessagesPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const [tab, setTab] = useState("all");
+  const [searchParams] = useSearchParams();
+  const [tab, setTab] = useState(searchParams.get("tab") || "all");
   const [search, setSearch] = useState("");
   const [peopleSearch, setPeopleSearch] = useState("");
   const [peopleResults, setPeopleResults] = useState([]);
-  const [requestTarget, setRequestTarget] = useState(null);
+  const [requestTarget, setRequestTarget] = useState(searchParams.get("request") || null);
   const [requestMessage, setRequestMessage] = useState("");
   const [conversations, setConversations] = useState([]);
   const [incomingReqs, setIncomingReqs] = useState([]);
@@ -44,11 +46,18 @@ export default function MessagesPage() {
         apiRequest("/api/messaging/requests/incoming/"),
         apiRequest("/api/messaging/requests/outgoing/"),
       ]);
-      setConversations(convs || []);
+      const convList = convs || [];
+      setConversations(convList);
       setIncomingReqs(inc || []);
       setOutgoingReqs(out || []);
+      cacheSet("conversations_list", convList);
     } catch (err) {
-      setError(err.message);
+      const cached = await cacheGet("conversations_list");
+      if (Array.isArray(cached) && cached.length > 0) {
+        setConversations(cached);
+      } else {
+        setError(err.message);
+      }
     } finally {
       setLoading(false);
     }
@@ -56,6 +65,8 @@ export default function MessagesPage() {
 
   useEffect(() => {
     loadData();
+    window.addEventListener("user-notif-updated", loadData);
+    return () => window.removeEventListener("user-notif-updated", loadData);
   }, []);
 
   function getTitle(conv) {
@@ -77,6 +88,9 @@ export default function MessagesPage() {
     const last = conv.last_message;
     if (!last) return "No messages yet";
     if (last.is_deleted) return "Message deleted";
+    if (last.is_encrypted || (last.content && last.content.startsWith("e2ee:v1:"))) {
+      return "🔒 Encrypted message";
+    }
     const attType = last.attachments?.[0]?.file_type;
     const attLabel =
       attType === "audio"
@@ -147,7 +161,14 @@ export default function MessagesPage() {
 
   async function handleRequestAction(id, action) {
     try {
+      if (action === "cancel") {
+        await apiRequest(`/api/messaging/requests/${id}/cancel/`, { method: "DELETE" });
+        setOutgoingReqs((prev) => prev.filter((r) => r.id !== id));
+        window.dispatchEvent(new Event("user-notif-updated"));
+        return;
+      }
       const res = await apiRequest(`/api/messaging/requests/${id}/${action}/`, { method: "POST" });
+      window.dispatchEvent(new Event("user-notif-updated"));
       if (action === "accept" && res?.id) {
         navigate(`/chat/${res.id}`);
       } else {
@@ -247,7 +268,7 @@ export default function MessagesPage() {
           { key: "unread", label: `Unread (${unreadTotalCount})` },
           { key: "dm", label: "Private" },
           { key: "groups", label: "Groups" },
-          { key: "requests", label: `Requests (${incomingReqs.length})` },
+          { key: "requests", label: `Requests (${incomingReqs.length + outgoingReqs.length})` },
         ].map((t) => (
           <button
             key={t.key}
@@ -266,17 +287,26 @@ export default function MessagesPage() {
         <p style={{ color: "var(--muted)" }}>Loading messages...</p>
       ) : tab === "requests" ? (
         <div style={{ display: "grid", gap: 12 }}>
-          <h3>Incoming Requests</h3>
+          <h3>Incoming Requests ({incomingReqs.length})</h3>
           {incomingReqs.length === 0 ? (
             <p style={{ color: "var(--muted)" }}>No incoming message requests.</p>
           ) : (
             incomingReqs.map((r) => (
               <div key={r.id} className="card" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
-                <div>
-                  <strong>{r.sender?.full_name}</strong> (@{r.sender?.username})
-                  <p style={{ color: "var(--muted)", marginTop: 4 }}>{r.initial_message}</p>
+                <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0, flex: 1 }}>
+                  <UserAvatar src={r.sender?.profile_picture_url} name={r.sender?.full_name || r.sender?.username} size={40} />
+                  <div style={{ minWidth: 0 }}>
+                    <div>
+                      <strong>{r.sender?.full_name}</strong>{" "}
+                      <span style={{ color: "var(--muted)", fontSize: "0.82rem" }}>@{r.sender?.username}</span>
+                    </div>
+                    <p style={{ color: "var(--muted)", marginTop: 3, fontSize: "0.88rem" }}>{r.initial_message}</p>
+                    <div style={{ fontSize: "0.74rem", color: "var(--muted)", marginTop: 2 }}>
+                      {formatShortTime(r.created_at)}
+                    </div>
+                  </div>
                 </div>
-                <div style={{ display: "flex", gap: 8 }}>
+                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                   <button type="button" className="btn btn-primary btn-sm" onClick={() => handleRequestAction(r.id, "accept")}>Accept</button>
                   <button type="button" className="btn btn-outline btn-sm" onClick={() => handleRequestAction(r.id, "decline")}>Decline</button>
                   <button type="button" className="btn btn-danger btn-sm" onClick={() => handleRequestAction(r.id, "block")}>Block</button>
@@ -285,13 +315,32 @@ export default function MessagesPage() {
             ))
           )}
 
-          <h3 style={{ marginTop: 8 }}>Outgoing Requests</h3>
+          <h3 style={{ marginTop: 8 }}>Outgoing Requests ({outgoingReqs.length})</h3>
           {outgoingReqs.length === 0 ? (
             <p style={{ color: "var(--muted)" }}>No outgoing message requests.</p>
           ) : (
             outgoingReqs.map((r) => (
-              <div key={r.id} style={{ padding: "8px 0", borderBottom: "1px solid var(--border)" }}>
-                To <strong>@{r.receiver?.username}</strong>: {r.initial_message} ({r.status})
+              <div key={r.id} className="card" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0, flex: 1 }}>
+                  <UserAvatar src={r.receiver?.profile_picture_url} name={r.receiver?.full_name || r.receiver?.username} size={40} />
+                  <div style={{ minWidth: 0 }}>
+                    <div>
+                      To <strong>{r.receiver?.full_name || `@${r.receiver?.username}`}</strong>{" "}
+                      <span className="pill pill-amber" style={{ fontSize: "0.7rem" }}>{r.status}</span>
+                    </div>
+                    <p style={{ color: "var(--muted)", marginTop: 3, fontSize: "0.88rem" }}>{r.initial_message}</p>
+                    <div style={{ fontSize: "0.74rem", color: "var(--muted)", marginTop: 2 }}>
+                      Sent {formatShortTime(r.created_at)}
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  onClick={() => handleRequestAction(r.id, "cancel")}
+                >
+                  Cancel Request
+                </button>
               </div>
             ))
           )}

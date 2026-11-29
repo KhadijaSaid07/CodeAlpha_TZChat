@@ -1,0 +1,17 @@
+{
+  "name": "TZChat - Connect. Chat. Share.",
+  "short_name": "TZChat",
+  "description": "Fast, secure real-time messaging and social networking.",
+  "start_url": "/home",
+  "display": "standalone",
+  "background_color": "#171236",
+  "theme_color": "#4f46e5",
+  "icons": [
+    {
+      "src": "/tz-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -159,4 +159,72 @@ export async function apiRequest(path, options = {}, retry = true) {
   return data;
 }
 
+/**
+ * Upload FormData using XMLHttpRequest so callers receive real 0-100% progress
+ * events (with automatic 401 JWT refresh retry).
+ */
+export async function uploadWithProgress(path, formData, onProgress, retry = true) {
+  const execute = (token) =>
+    new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", apiUrl(path), true);
+      xhr.withCredentials = true;
+      if (token) {
+        xhr.setRequestHeader("Authorization", `Bearer ${token}`);
+      }
+
+      xhr.upload.onprogress = (ev) => {
+        if (ev.lengthComputable && typeof onProgress === "function") {
+          const pct = Math.min(99, Math.round((ev.loaded / ev.total) * 100));
+          onProgress(pct);
+        }
+      };
+
+      xhr.onload = () => {
+        let data = null;
+        try {
+          data = JSON.parse(xhr.responseText || "null");
+        } catch {
+          data = null;
+        }
+        resolve({ status: xhr.status, data });
+      };
+
+      xhr.onerror = () => {
+        const err = new Error("Network error while uploading. Tap Retry to send again.");
+        err.status = 0;
+        reject(err);
+      };
+
+      xhr.send(formData);
+    });
+
+  const result = await execute(accessToken);
+
+  if (result.status === 401 && retry) {
+    const newToken = await refreshAccessToken();
+    if (newToken) {
+      return uploadWithProgress(path, formData, onProgress, false);
+    }
+  }
+
+  if (result.status < 200 || result.status >= 300) {
+    const data = result.data;
+    const message =
+      data?.detail ||
+      (data && typeof data === "object"
+        ? Object.entries(data)
+            .map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(", ") : v}`)
+            .join(" | ")
+        : "Upload failed");
+    const err = new Error(message);
+    err.status = result.status;
+    err.data = data;
+    throw err;
+  }
+
+  if (typeof onProgress === "function") onProgress(100);
+  return result.data;
+}
+
 export { refreshAccessToken };

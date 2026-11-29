@@ -1,10 +1,20 @@
 import { useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { apiRequest } from "../api/client";
 import PasswordInput from "../components/PasswordInput";
+import UserAvatar from "../components/UserAvatar";
 import { useToast } from "../context/ToastContext";
+import {
+  getNotifPrefs,
+  requestOsNotificationPermission,
+  saveNotifPrefs,
+  showOsNotification,
+  startIncomingRingtone,
+} from "../utils/pushNotifications";
 
 export default function SettingsPage() {
   const { showToast } = useToast();
+  const navigate = useNavigate();
   const [settings, setSettings] = useState({
     profile_visibility: "everyone",
     profile_picture_visibility: "everyone",
@@ -12,11 +22,16 @@ export default function SettingsPage() {
     phone_discovery: "contacts",
     messaging_permission: "everyone",
     following_permission: "everyone",
+    online_status_visibility: "everyone",
   });
   const [blocked, setBlocked] = useState([]);
   const [phoneQuery, setPhoneQuery] = useState("");
   const [discoveryResult, setDiscoveryResult] = useState(null);
   const [pwForm, setPwForm] = useState({ current_password: "", new_password: "", confirm_password: "" });
+  const [notifPrefs, setNotifPrefs] = useState(() => getNotifPrefs());
+  const [notifPermission, setNotifPermission] = useState(
+    typeof window !== "undefined" && "Notification" in window ? Notification.permission : "unsupported"
+  );
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
@@ -177,8 +192,160 @@ export default function SettingsPage() {
           </select>
         </label>
 
+        <label>
+          <div style={{ fontWeight: 600, marginBottom: 4 }}>Who can see when I&apos;m online?</div>
+          <select
+            className="input"
+            value={settings.online_status_visibility || "everyone"}
+            onChange={(e) => setSettings((p) => ({ ...p, online_status_visibility: e.target.value }))}
+          >
+            <option value="everyone">Everyone</option>
+            <option value="friends">Friends only</option>
+            <option value="nobody">Nobody (Hide my online status)</option>
+          </select>
+        </label>
+
         <button type="submit" className="btn btn-primary">Save Changes</button>
       </form>
+
+      <div className="card" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
+        <div>
+          <h3 style={{ margin: 0 }}>🌓 Appearance (Light / Dark Mode)</h3>
+          <p style={{ fontSize: "0.84rem", color: "var(--muted)", marginTop: 4 }}>
+            Switch between Light and Dark theme across TZChat.
+          </p>
+        </div>
+        <div style={{ display: "flex", gap: 8 }}>
+          <button
+            type="button"
+            className="btn btn-outline btn-sm"
+            onClick={() => {
+              document.documentElement.setAttribute("data-theme", "light");
+              localStorage.setItem("tzchat_theme", "light");
+              showToast("Light mode enabled");
+            }}
+          >
+            ☀️ Light
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={() => {
+              document.documentElement.setAttribute("data-theme", "dark");
+              localStorage.setItem("tzchat_theme", "dark");
+              showToast("Dark mode enabled");
+            }}
+          >
+            🌙 Dark
+          </button>
+        </div>
+      </div>
+
+      <div className="card" style={{ display: "grid", gap: 12 }}>
+        <h3>🔔 Phone &amp; Browser Push Notifications</h3>
+        <p style={{ fontSize: "0.85rem", color: "var(--muted)", margin: 0 }}>
+          Receive real notification-shade alerts on Android and Desktop for new private messages, group messages, and replies.
+        </p>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={async () => {
+              const perm = await requestOsNotificationPermission();
+              setNotifPermission(perm);
+              if (perm === "granted") {
+                setNotifPrefs(saveNotifPrefs({ osPushEnabled: true }));
+                showOsNotification({
+                  title: "TZChat Notifications Enabled",
+                  body: "You will now receive instant alerts for new messages!",
+                  url: "/messages",
+                });
+                showToast("Push notifications enabled!");
+              } else if (perm === "unsupported") {
+                showToast("This browser does not support OS push notifications.", "error");
+              } else {
+                showToast("Notification permission was denied in browser settings.", "error");
+              }
+            }}
+          >
+            {notifPermission === "granted" ? "✓ Push Enabled (Test Alert)" : "Enable Push Notifications"}
+          </button>
+          <span style={{ fontSize: "0.78rem", color: "var(--muted)" }}>
+            Status: <strong>{notifPermission}</strong>
+          </span>
+        </div>
+        <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.88rem" }}>
+          <input
+            type="checkbox"
+            checked={notifPrefs.soundEnabled}
+            onChange={(e) => setNotifPrefs(saveNotifPrefs({ soundEnabled: e.target.checked }))}
+          />
+          Play notification sound for incoming messages
+        </label>
+        <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.88rem" }}>
+          <input
+            type="checkbox"
+            checked={notifPrefs.hidePreview}
+            onChange={(e) => setNotifPrefs(saveNotifPrefs({ hidePreview: e.target.checked }))}
+          />
+          Hide message preview text in lock-screen notifications (Privacy mode)
+        </label>
+
+        {/* Call Ringtone Picker (Classic, Chime, Pulse, or Custom Audio) */}
+        <div style={{ display: "grid", gap: 8, paddingTop: 6, borderTop: "1px solid var(--border)" }}>
+          <div style={{ fontWeight: 600, fontSize: "0.88rem" }}>📞 Incoming Call Ringtone</div>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+            <select
+              className="input"
+              style={{ maxWidth: 220 }}
+              value={notifPrefs.ringtone || "classic"}
+              onChange={(e) => setNotifPrefs(saveNotifPrefs({ ringtone: e.target.value }))}
+            >
+              <option value="classic">Classic Phone Ring</option>
+              <option value="chime">Melodic Chime</option>
+              <option value="pulse">Modern Pulse</option>
+              {notifPrefs.customRingtoneDataUrl && <option value="custom">Custom Ringtone</option>}
+            </select>
+            <button
+              type="button"
+              className="btn btn-outline btn-sm"
+              onClick={() => {
+                const stop = startIncomingRingtone(true);
+                showToast("Playing ringtone preview...");
+                setTimeout(stop, 2400);
+              }}
+            >
+              ▶ Test Ringtone
+            </button>
+            <label className="btn btn-outline btn-sm" style={{ cursor: "pointer" }}>
+              🎵 Upload Ringtone
+              <input
+                type="file"
+                accept="audio/*"
+                style={{ display: "none" }}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  if (file.size > 2 * 1024 * 1024) {
+                    showToast("Custom ringtone must be under 2 MB.", "error");
+                    return;
+                  }
+                  const reader = new FileReader();
+                  reader.onload = () => {
+                    const updated = saveNotifPrefs({
+                      ringtone: "custom",
+                      customRingtoneDataUrl: String(reader.result || ""),
+                    });
+                    setNotifPrefs(updated);
+                    showToast("Custom ringtone saved!");
+                  };
+                  reader.readAsDataURL(file);
+                }}
+              />
+            </label>
+          </div>
+        </div>
+      </div>
 
       <form className="card" onSubmit={handleChangePassword} style={{ display: "grid", gap: 12 }}>
         <h3>🔒 Change Password</h3>
@@ -216,11 +383,69 @@ export default function SettingsPage() {
           <button type="submit" className="btn btn-outline">Search</button>
         </form>
         {discoveryResult && (
-          <div style={{ marginTop: 10, fontSize: "0.9rem" }}>
+          <div style={{ marginTop: 12, fontSize: "0.9rem" }}>
             {discoveryResult.registered && discoveryResult.user ? (
-              <div>Found: <strong>{discoveryResult.user.full_name}</strong> (@{discoveryResult.user.username})</div>
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  flexWrap: "wrap",
+                  gap: 10,
+                  padding: "10px 12px",
+                  borderRadius: 12,
+                  background: "var(--primary-light)",
+                  border: "1px solid #d6d8f8",
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                  <UserAvatar
+                    src={discoveryResult.user.profile_picture_url}
+                    name={discoveryResult.user.full_name}
+                    size={38}
+                  />
+                  <div>
+                    <div style={{ fontWeight: 700 }}>{discoveryResult.user.full_name}</div>
+                    <div style={{ fontSize: "0.8rem", color: "var(--muted)" }}>
+                      @{discoveryResult.user.username}
+                    </div>
+                  </div>
+                </div>
+                <div style={{ display: "flex", gap: 8 }}>
+                  <Link
+                    to={`/profile/${discoveryResult.user.username}`}
+                    className="btn btn-outline btn-sm"
+                  >
+                    View Profile
+                  </Link>
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={async () => {
+                      const uname = discoveryResult.user.username;
+                      try {
+                        const conv = await apiRequest(`/api/messaging/conversations/direct/${uname}/`, {
+                          method: "POST",
+                        });
+                        navigate(`/chat/${conv.id}`);
+                      } catch {
+                        navigate(`/messages?request=${encodeURIComponent(uname)}`);
+                      }
+                    }}
+                  >
+                    Message
+                  </button>
+                </div>
+              </div>
+            ) : discoveryResult.restricted ? (
+              <div style={{ color: "var(--muted)" }}>
+                This user has restricted phone number discovery in their privacy settings.
+              </div>
             ) : (
-              <div>Not found or restricted. Invite link: <code>{discoveryResult.invite_link || "N/A"}</code></div>
+              <div>
+                No registered account matches this number yet. Invite them:{" "}
+                <code>{`${window.location.origin}${discoveryResult.invite_link || "/register"}`}</code>
+              </div>
             )}
           </div>
         )}

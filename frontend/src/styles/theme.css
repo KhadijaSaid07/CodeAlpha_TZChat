@@ -18,6 +18,90 @@
   --shadow-lg: 0 20px 46px rgba(20, 19, 42, 0.14);
 }
 
+[data-theme="dark"] {
+  --primary: #818cf8;
+  --primary-hover: #6366f1;
+  --primary-light: #241e4d;
+  --bg: #0f0d22;
+  --surface: #171430;
+  --card: #1a1636;
+  --border: #2c2754;
+  --text: #f1f5f9;
+  --muted: #a5a3c4;
+  --shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 20px 46px rgba(0, 0, 0, 0.55);
+}
+
+[data-theme="dark"] .input,
+[data-theme="dark"] .textarea,
+[data-theme="dark"] select.input {
+  background: #131029;
+  color: var(--text);
+  border-color: var(--border);
+}
+
+[data-theme="dark"] .modal-card,
+[data-theme="dark"] .toast,
+[data-theme="dark"] .chat-attach-popover,
+[data-theme="dark"] .auth-card {
+  background: var(--card);
+  color: var(--text);
+  border-color: var(--border);
+}
+
+[data-theme="dark"] .btn-outline {
+  color: var(--text);
+  border-color: var(--border);
+}
+
+[data-theme="dark"] .btn-ghost {
+  color: var(--text);
+}
+
+[data-theme="dark"] .chat-shell > div[style*="#f4f3fb"] {
+  background: #120f26 !important;
+}
+
+[data-theme="dark"] .landing-page {
+  background: var(--bg);
+  color: var(--text);
+}
+
+[data-theme="dark"] .landing-preview {
+  background: var(--card);
+  border-color: var(--border);
+}
+
+[data-theme="dark"] .landing-preview > div:last-child {
+  background: #131029 !important;
+}
+
+[data-theme="dark"] .landing-stat-box {
+  background: #131029;
+  border-color: var(--border);
+}
+
+[data-theme="dark"] .landing-contact-card {
+  background: linear-gradient(135deg, #1b163a 0%, #241b52 100%);
+  border-color: var(--border);
+  color: var(--text);
+}
+
+[data-theme="dark"] .feature-icon-box {
+  background: #241e4d;
+  border-color: #3b3375;
+}
+
+[data-theme="dark"] .pill-purple {
+  background: rgba(168, 85, 247, 0.22);
+  color: #e9d5ff;
+}
+
+[data-theme="dark"] .pill-blue {
+  background: rgba(99, 102, 241, 0.22);
+  color: #c7d2fe;
+}
+
 * {
   box-sizing: border-box;
   margin: 0;
@@ -888,10 +972,11 @@ select {
   max-width: 1280px;
   width: 100%;
   margin: 0 auto;
-  padding: 18px 18px 80px;
+  padding: 14px 18px 20px;
   display: grid;
   grid-template-columns: 246px minmax(0, 1fr);
   gap: 22px;
+  align-items: start;
 }
 
 .admin-shell-body {
@@ -905,18 +990,24 @@ select {
 
 .sidebar {
   position: sticky;
-  top: 72px;
-  height: calc(100dvh - 88px);
+  top: 74px;
+  align-self: start;
+  height: calc(100dvh - 90px);
   overflow-y: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
   background: linear-gradient(180deg, #161436 0%, #221b54 100%);
   border: 1.5px solid rgba(240, 171, 252, 0.2);
   border-radius: 20px;
-  padding: 14px 12px;
+  padding: 10px 10px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
   box-shadow: 0 14px 32px rgba(20, 18, 48, 0.18);
   color: #ffffff;
+}
+.sidebar::-webkit-scrollbar {
+  display: none;
 }
 
 .sidebar-footer-push {
@@ -1113,6 +1204,70 @@ select {
   transform: scale(1.05);
 }
 
+/* Animated GIF sticker keyframes */
+@keyframes tzGifBounce {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-5px) scale(1.08); }
+}
+@keyframes tzGifPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.18); }
+}
+@keyframes tzGifWiggle {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-12deg); }
+  75% { transform: rotate(12deg); }
+}
+.tz-gif-anim-bounce { display: inline-block; animation: tzGifBounce 1.2s ease-in-out infinite; }
+.tz-gif-anim-pulse { display: inline-block; animation: tzGifPulse 1.1s ease-in-out infinite; }
+.tz-gif-anim-wiggle { display: inline-block; animation: tzGifWiggle 0.9s ease-in-out infinite; }
+
+/* Compact, clean TZChat Floating Attachment Menu */
+.chat-attach-popover {
+  position: absolute;
+  bottom: 58px;
+  left: 10px;
+  z-index: 40;
+  width: 210px;
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 6px;
+  box-shadow: 0 14px 32px rgba(20, 18, 48, 0.16);
+  display: grid;
+  gap: 2px;
+}
+.chat-attach-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.83rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+.chat-attach-item:hover {
+  background: var(--primary-light);
+  color: var(--primary);
+}
+.chat-attach-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.92rem;
+  color: #fff;
+  flex-shrink: 0;
+}
+
 .chat-mic-btn {
   width: 44px;
   height: 44px;
@@ -1169,10 +1324,14 @@ select {
 }
 
 .chat-shell {
+  position: sticky;
+  top: 74px;
+  align-self: start;
   display: flex;
   flex-direction: column;
-  height: calc(100dvh - 116px);
-  min-height: 440px;
+  height: calc(100dvh - 90px);
+  max-height: calc(100dvh - 90px);
+  min-height: 420px;
   max-width: 100%;
   border-radius: 18px;
   overflow: hidden;
@@ -1409,4 +1568,71 @@ select {
     justify-content: center;
     border: 2px solid #241b5c;
   }
+}
+
+/* Comprehensive Dark Mode Overrides (placed last to win cascade over light defaults) */
+[data-theme="dark"] .btn-outline {
+  background: #241e4d;
+  color: #f1f5f9;
+  border-color: #3f377a;
+}
+
+[data-theme="dark"] .btn-outline:hover {
+  background: #312966;
+  color: #ffffff;
+  border-color: #818cf8;
+}
+
+[data-theme="dark"] .btn-ghost {
+  background: transparent;
+  color: #e2e8f0;
+}
+
+[data-theme="dark"] .btn-ghost:hover {
+  background: rgba(129, 140, 248, 0.16);
+  color: #ffffff;
+}
+
+[data-theme="dark"] .composer-pill,
+[data-theme="dark"] .filter-pill,
+[data-theme="dark"] .chat-attach-btn {
+  background: #241e4d;
+  color: #e2e8f0;
+  border-color: #3f377a;
+}
+
+[data-theme="dark"] .composer-pill:hover,
+[data-theme="dark"] .filter-pill:hover,
+[data-theme="dark"] .chat-attach-btn:hover {
+  background: #312966;
+  color: #ffffff;
+  border-color: #818cf8;
+}
+
+[data-theme="dark"] .topbar-dropdown {
+  background: #1b163a;
+  border-color: #352d6b;
+  color: #f1f5f9;
+}
+
+[data-theme="dark"] .topbar-dropdown a,
+[data-theme="dark"] .topbar-dropdown button {
+  color: #f1f5f9;
+}
+
+[data-theme="dark"] .topbar-dropdown a:hover,
+[data-theme="dark"] .topbar-dropdown button:hover {
+  background: #2a2259;
+}
+
+[data-theme="dark"] .alert-error {
+  background: rgba(225, 29, 72, 0.18);
+  color: #fda4af;
+  border-color: rgba(225, 29, 72, 0.4);
+}
+
+[data-theme="dark"] .alert-success {
+  background: rgba(13, 148, 136, 0.2);
+  color: #99f6e4;
+  border-color: rgba(13, 148, 136, 0.4);
 }

@@ -170,7 +170,10 @@ export default function ProfilePage() {
           }}
         >
           {isOwn && (
-            <label className="btn btn-outline btn-sm" style={{ position: "absolute", right: 12, bottom: 12, background: "#fff" }}>
+            <label
+              className="btn btn-outline btn-sm"
+              style={{ position: "absolute", right: 12, bottom: 12, background: "var(--card)", color: "var(--text)" }}
+            >
               Change Cover
               <input type="file" accept="image/*" hidden onChange={(e) => handleImageUpload("cover", e.target.files?.[0])} />
             </label>
@@ -183,7 +186,7 @@ export default function ProfilePage() {
               src={profile.profile_picture_url}
               name={profile.full_name || profile.username}
               size={84}
-              style={{ border: "4px solid #fff" }}
+              style={{ border: "4px solid var(--card)" }}
             />
 
             {isOwn ? (

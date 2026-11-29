@@ -5,7 +5,19 @@ import { MicIcon, PaperclipIcon } from "../components/NavIcons";
 import TZLogo from "../components/TZLogo";
 
 export default function WelcomePage() {
+  const [theme, setTheme] = useState(() => localStorage.getItem("tzchat_theme") || "light");
   const [contactEmail, setContactEmail] = useState("");
+
+  function toggleTheme() {
+    const next = theme === "dark" ? "light" : "dark";
+    setTheme(next);
+    document.documentElement.setAttribute("data-theme", next);
+    try {
+      localStorage.setItem("tzchat_theme", next);
+    } catch {
+      // Ignore
+    }
+  }
   const [contactPhone, setContactPhone] = useState("");
   const [contactDesc, setContactDesc] = useState("");
   const [contactSending, setContactSending] = useState(false);
@@ -53,6 +65,16 @@ export default function WelcomePage() {
           </nav>
 
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="topbar-icon-btn"
+              aria-label="Toggle Light and Dark Mode"
+              title={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
+              style={{ width: 34, height: 34, fontSize: "0.95rem" }}
+            >
+              {theme === "dark" ? "☀️" : "🌙"}
+            </button>
             <Link to="/login" className="landing-nav-login">
               Login
             </Link>
@@ -69,11 +91,11 @@ export default function WelcomePage() {
           <div>
             <span className="landing-kicker">TZChat · Connect. Chat. Share.</span>
             <h1 className="landing-title">
-              Simple, fast messaging &amp; social sharing in one place.
+              Simple, fast social sharing, messaging &amp; calls in one place.
             </h1>
             <p className="landing-subtitle">
-              Share photos and videos with captions, chat privately or in WhatsApp-style groups
-              with live voice notes, and stay in complete control of your privacy.
+              Create your profile, share posts, photos, and videos, follow friends, chat privately
+              or in groups, and jump into audio &amp; video calls anytime.
             </p>
 
             <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginBottom: 24 }}>
@@ -85,9 +107,9 @@ export default function WelcomePage() {
               </Link>
             </div>
 
-            <div style={{ display: "flex", gap: 18, flexWrap: "wrap", fontSize: "0.86rem", color: "rgba(255,255,255,0.82)" }}>
-              <span>✓ Real-time WebSockets</span>
-              <span>✓ Voice Notes &amp; Media</span>
+            <div style={{ display: "flex", gap: 16, flexWrap: "wrap", fontSize: "0.85rem", color: "rgba(255,255,255,0.85)" }}>
+              <span>✓ Profiles, Posts &amp; Likes</span>
+              <span>✓ Real-Time Chats &amp; Calls</span>
               <span>✓ Mobile &amp; Desktop Ready</span>
             </div>
           </div>
@@ -122,31 +144,36 @@ export default function WelcomePage() {
                 </span>
                 <div>
                   <div style={{ fontWeight: 700, fontSize: "0.95rem" }}>TZChat Community</div>
-                  <div style={{ fontSize: "0.75rem", opacity: 0.9 }}>12 participants · Active now</div>
+                  <div style={{ fontSize: "0.74rem", opacity: 0.92 }}>● Active now · 12 participants</div>
                 </div>
               </div>
-              <span style={{ fontSize: "0.75rem", background: "rgba(255,255,255,0.2)", padding: "4px 10px", borderRadius: 999 }}>
-                Group Info
-              </span>
+              <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <span style={{ width: 28, height: 28, borderRadius: "50%", background: "rgba(255,255,255,0.2)", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: "0.8rem" }}>📞</span>
+                <span style={{ width: 28, height: 28, borderRadius: "50%", background: "rgba(255,255,255,0.2)", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: "0.8rem" }}>📹</span>
+              </div>
             </div>
 
             <div style={{ padding: 18, background: "#f7f6fc", display: "grid", gap: 10 }}>
-              <div
-                style={{
-                  justifySelf: "start",
-                  maxWidth: "82%",
-                  background: "#ffffff",
-                  color: "var(--text)",
-                  padding: "10px 14px",
-                  borderRadius: "16px 16px 16px 4px",
-                  border: "1px solid var(--border)",
-                  fontSize: "0.88rem",
-                }}
-              >
-                <div style={{ fontWeight: 700, fontSize: "0.75rem", color: "var(--primary)", marginBottom: 2 }}>
-                  Amina Hassan
+              <div style={{ justifySelf: "start", maxWidth: "82%", display: "grid", gap: 4 }}>
+                <div
+                  style={{
+                    background: "var(--card)",
+                    color: "var(--text)",
+                    padding: "10px 14px",
+                    borderRadius: "16px 16px 16px 4px",
+                    border: "1px solid var(--border)",
+                    fontSize: "0.88rem",
+                  }}
+                >
+                  <div style={{ fontWeight: 700, fontSize: "0.75rem", color: "var(--primary)", marginBottom: 2 }}>
+                    Amina Hassan
+                  </div>
+                  Just shared our project PDF and photos! Join the group call?
                 </div>
-                Just shared our project photos on the feed!
+                <div style={{ display: "flex", gap: 5, paddingLeft: 4 }}>
+                  <span style={{ background: "var(--card)", color: "var(--text)", border: "1px solid var(--border)", borderRadius: 999, padding: "1px 7px", fontSize: "0.72rem", fontWeight: 700 }}>❤️ 3</span>
+                  <span style={{ background: "var(--card)", color: "var(--text)", border: "1px solid var(--border)", borderRadius: 999, padding: "1px 7px", fontSize: "0.72rem", fontWeight: 700 }}>👍 2</span>
+                </div>
               </div>
 
               <div
@@ -213,7 +240,7 @@ export default function WelcomePage() {
                 <div
                   style={{
                     flex: 1,
-                    background: "#ffffff",
+                    background: "var(--card)",
                     border: "1px solid var(--border)",
                     borderRadius: 999,
                     padding: "8px 14px",
@@ -243,25 +270,25 @@ export default function WelcomePage() {
         <div className="landing-features">
           <div className="card landing-feature-card">
             <span className="feature-icon-box">🖼️</span>
-            <h3>Posts, Photos &amp; Videos</h3>
+            <h3>Profiles, Posts &amp; Likes</h3>
             <p>
-              Share moments with custom captions, feelings, likes, and nested comment replies.
+              Customize your profile, share text, photos, and videos, follow people you like, and join discussions with likes and comments.
             </p>
           </div>
 
           <div className="card landing-feature-card">
-            <span className="feature-icon-box">👥</span>
-            <h3>Groups &amp; Voice Notes</h3>
+            <span className="feature-icon-box">💬</span>
+            <h3>Private &amp; Group Chats</h3>
             <p>
-              Create WhatsApp-style groups with custom pictures, admin permissions, invite links, and voice messages.
+              Send instant messages, voice notes, documents, stickers, emoji reactions, and manage WhatsApp-style groups with invite links.
             </p>
           </div>
 
           <div className="card landing-feature-card">
-            <span className="feature-icon-box">🛡️</span>
-            <h3>Privacy You Control</h3>
+            <span className="feature-icon-box">📹</span>
+            <h3>Audio &amp; Video Calls</h3>
             <p>
-              Separate Followers and Friends, message requests, user blocking, and backend-enforced avatar privacy.
+              Start clear 1-to-1 or group audio and video calls with live camera filters, front/back switch, and background multitasking.
             </p>
           </div>
         </div>
@@ -274,15 +301,16 @@ export default function WelcomePage() {
             <span className="pill pill-blue" style={{ width: "fit-content" }}>About TZChat</span>
             <h2 style={{ fontSize: "1.6rem" }}>Built for real conversations, without clutter</h2>
             <p style={{ color: "var(--muted)", fontSize: "0.95rem" }}>
-              TZChat combines social sharing and instant WebSocket messaging in one unified platform.
-              Whether you are sharing daily updates with friends, organizing study or project groups,
-              or sending quick voice notes on mobile, TZChat keeps everything responsive, private, and effortless.
+              TZChat brings together social networking, real-time messaging, and live audio &amp;
+              video calling in one clean, responsive platform. Whether you are sharing moments on
+              the feed, collaborating in groups, or catching up with friends, everything stays fast
+              and effortless.
             </p>
           </div>
           <div className="landing-stats">
             <div className="landing-stat-box">
               <strong>Real-Time</strong>
-              <span>WebSocket Messaging</span>
+              <span>Messaging &amp; Calls</span>
             </div>
             <div className="landing-stat-box">
               <strong>100%</strong>
@@ -290,7 +318,7 @@ export default function WelcomePage() {
             </div>
             <div className="landing-stat-box">
               <strong>Private</strong>
-              <span>Granular Controls</span>
+              <span>Full User Control</span>
             </div>
           </div>
         </div>

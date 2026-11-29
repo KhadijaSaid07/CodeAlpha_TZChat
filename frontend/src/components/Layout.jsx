@@ -1,8 +1,15 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
-import { apiRequest } from "../api/client";
+import { apiRequest, getAccessToken, wsUrl } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
+import {
+  requestOsNotificationPermission,
+  saveNotifPrefs,
+  showOsNotification,
+  startIncomingRingtone,
+  subscribeBrowserToWebPush,
+} from "../utils/pushNotifications";
 import {
   BellIcon,
   CompassIcon,
@@ -25,26 +32,159 @@ export default function Layout() {
   const [unreadNotifs, setUnreadNotifs] = useState(0);
   const [unreadMsgs, setUnreadMsgs] = useState(0);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [theme, setTheme] = useState(() => localStorage.getItem("tzchat_theme") || "light");
+  const [incomingCall, setIncomingCall] = useState(null);
+
+  function toggleTheme() {
+    const next = theme === "dark" ? "light" : "dark";
+    setTheme(next);
+    document.documentElement.setAttribute("data-theme", next);
+    try {
+      localStorage.setItem("tzchat_theme", next);
+    } catch {
+      // Ignore
+    }
+  }
+  const [showNotifPrompt, setShowNotifPrompt] = useState(() => {
+    if (typeof window === "undefined" || !("Notification" in window)) return false;
+    return Notification.permission === "default" && !sessionStorage.getItem("tzchat_notif_prompt_dismissed");
+  });
+  const prevCountsRef = useRef({ initialized: false, msgs: 0, notifs: 0 });
+
+  // Play real incoming phone ringtone + vibration while an incoming call is ringing
+  useEffect(() => {
+    if (!incomingCall) return undefined;
+    const stopRing = startIncomingRingtone();
+    const autoDismiss = setTimeout(() => setIncomingCall(null), 35000);
+    return () => {
+      stopRing();
+      clearTimeout(autoDismiss);
+    };
+  }, [incomingCall]);
 
   useEffect(() => {
-    async function loadBadges() {
+    async function loadBadges(notifyOnIncrease = false) {
       try {
-        const [nData, cData] = await Promise.all([
+        const [nData, cData, rData] = await Promise.all([
           apiRequest("/api/notifications/unread-count/"),
           apiRequest("/api/messaging/conversations/"),
+          apiRequest("/api/messaging/requests/incoming/"),
         ]);
-        setUnreadNotifs(nData?.unread_count || 0);
-        const msgTotal = Array.isArray(cData)
-          ? cData.reduce((sum, c) => sum + (c.unread_count || 0), 0)
-          : 0;
-        setUnreadMsgs(msgTotal);
+        const nextNotifs = nData?.unread_count || 0;
+        const convList = Array.isArray(cData) ? cData : [];
+        const reqList = Array.isArray(rData) ? rData : [];
+        const nextMsgs =
+          convList.reduce((sum, c) => sum + (c.unread_count || 0), 0) + reqList.length;
+
+        setUnreadNotifs(nextNotifs);
+        setUnreadMsgs(nextMsgs);
+
+        // Fire OS notification even if WebSocket was asleep (e.g. backgrounded tab or Render wake)
+        if (notifyOnIncrease && prevCountsRef.current.initialized) {
+          if (nextMsgs > prevCountsRef.current.msgs) {
+            const topUnread = convList.find((c) => (c.unread_count || 0) > 0);
+            const senderTitle =
+              topUnread?.conversation_type === "group"
+                ? topUnread.group_name || "TZChat Group"
+                : topUnread?.participants?.find((p) => p.id !== user?.id)?.full_name || "TZChat";
+            const preview = topUnread?.last_message?.is_encrypted
+              ? "🔒 You have a new encrypted message"
+              : topUnread?.last_message?.content || "You have a new message";
+            showOsNotification({
+              title: senderTitle,
+              body: preview,
+              url: topUnread?.id ? `/chat/${topUnread.id}` : "/messages",
+              tag: topUnread?.id ? `tzchat-conv-${topUnread.id}` : "tzchat-msg",
+            });
+          } else if (nextNotifs > prevCountsRef.current.notifs) {
+            showOsNotification({
+              title: "TZChat",
+              body: `You have ${nextNotifs} unread notification${nextNotifs > 1 ? "s" : ""}`,
+              url: "/notifications",
+              tag: "tzchat-activity",
+            });
+          }
+        }
+        prevCountsRef.current = { initialized: true, msgs: nextMsgs, notifs: nextNotifs };
       } catch {
         // Ignore transient badge errors
       }
     }
-    loadBadges();
-    window.addEventListener("user-notif-updated", loadBadges);
-    return () => window.removeEventListener("user-notif-updated", loadBadges);
+    loadBadges(false);
+    subscribeBrowserToWebPush();
+    const onManualRefresh = () => loadBadges(false);
+    window.addEventListener("user-notif-updated", onManualRefresh);
+    const bgPoll = setInterval(() => loadBadges(true), 12000);
+
+    // Real-time user notification WebSocket (updates badges + shows OS/phone push alerts)
+    let cancelled = false;
+    let ws = null;
+    let reconnectTimer = null;
+    let attempt = 0;
+
+    function connectNotifWs() {
+      if (cancelled) return;
+      const token = getAccessToken();
+      if (!token) return;
+      ws = new WebSocket(wsUrl(`/ws/notifications/?token=${token}`));
+      ws.onopen = () => {
+        attempt = 0;
+      };
+      ws.onmessage = (ev) => {
+        try {
+          const data = JSON.parse(ev.data);
+          if (data.type === "notification" && data.payload) {
+            loadBadges(false);
+            const p = data.payload;
+            if (p.event === "incoming_call") {
+              setIncomingCall(p);
+              showOsNotification({
+                title: p.title || "Incoming Call",
+                body: p.body || "Someone is calling you on TZChat",
+                url: p.url || "/messages",
+                tag: `tzchat-call-${p.conversation_id || "ring"}`,
+                highPriority: true,
+              });
+              return;
+            }
+            const onSameChat =
+              p.url && window.location.pathname === p.url && document.visibilityState === "visible";
+            if (!onSameChat) {
+              showOsNotification({
+                title: p.title || "TZChat",
+                body: p.body || "New message",
+                url: p.url || "/messages",
+                tag: p.conversation_id ? `tzchat-conv-${p.conversation_id}` : "tzchat-notif",
+              });
+            }
+          }
+        } catch {
+          // Ignore malformed frame
+        }
+      };
+      ws.onclose = () => {
+        if (cancelled || attempt >= 3) return;
+        const delay = Math.min(10000, 2000 * Math.pow(2, attempt));
+        attempt += 1;
+        reconnectTimer = setTimeout(connectNotifWs, delay);
+      };
+    }
+
+    connectNotifWs();
+
+    return () => {
+      cancelled = true;
+      clearInterval(bgPoll);
+      window.removeEventListener("user-notif-updated", onManualRefresh);
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      if (ws) {
+        if (ws.readyState === WebSocket.CONNECTING) {
+          ws.onopen = () => ws.close();
+        } else {
+          ws.close();
+        }
+      }
+    };
   }, []);
 
   function handleSearchSubmit(e) {
@@ -81,6 +221,17 @@ export default function Layout() {
         </form>
 
         <div className="topbar-actions" style={{ position: "relative" }}>
+          <button
+            type="button"
+            onClick={toggleTheme}
+            className="topbar-icon-btn"
+            aria-label="Toggle Light and Dark Mode"
+            title={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
+            style={{ fontSize: "1rem" }}
+          >
+            {theme === "dark" ? "☀️" : "🌙"}
+          </button>
+
           <NavLink
             to="/messages"
             className={({ isActive }) => `topbar-icon-btn hide-mobile ${isActive ? "active" : ""}`}
@@ -212,6 +363,137 @@ export default function Layout() {
         </aside>
 
         <main>
+          {incomingCall && (
+            <div
+              className="card"
+              style={{
+                marginBottom: 12,
+                padding: "12px 16px",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                flexWrap: "wrap",
+                gap: 10,
+                background: "linear-gradient(90deg, #1b153d 0%, #3b1d7a 100%)",
+                color: "#fff",
+                border: "1.5px solid #a855f7",
+                boxShadow: "0 10px 28px rgba(79, 70, 229, 0.28)",
+              }}
+            >
+              <div>
+                <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                  <span
+                    style={{
+                      background: "#ef4444",
+                      color: "#fff",
+                      fontSize: "0.68rem",
+                      fontWeight: 800,
+                      padding: "2px 8px",
+                      borderRadius: 999,
+                      letterSpacing: "0.04em",
+                    }}
+                  >
+                    HIGH PRIORITY
+                  </span>
+                  <span style={{ fontWeight: 800, fontSize: "0.95rem" }}>
+                    {incomingCall.title ||
+                      (incomingCall.call_type === "video" ? "📹 Incoming Video Call" : "📞 Incoming Audio Call")}
+                  </span>
+                </div>
+                <div style={{ fontSize: "0.82rem", color: "#e9d5ff", marginTop: 2 }}>
+                  {incomingCall.body || `${incomingCall.caller_name} is calling...`}
+                </div>
+              </div>
+              <div style={{ display: "flex", gap: 8 }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = incomingCall.url;
+                    setIncomingCall(null);
+                    if (target) navigate(target);
+                  }}
+                  style={{
+                    border: "none",
+                    borderRadius: 999,
+                    padding: "7px 16px",
+                    background: "#16a34a",
+                    color: "#fff",
+                    fontWeight: 700,
+                    cursor: "pointer",
+                  }}
+                >
+                  ✓ Answer
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIncomingCall(null)}
+                  style={{
+                    border: "none",
+                    borderRadius: 999,
+                    padding: "7px 14px",
+                    background: "#dc2626",
+                    color: "#fff",
+                    fontWeight: 700,
+                    cursor: "pointer",
+                  }}
+                >
+                  ✕ Decline
+                </button>
+              </div>
+            </div>
+          )}
+          {showNotifPrompt && (
+            <div
+              className="card"
+              style={{
+                marginBottom: 12,
+                padding: "10px 14px",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                flexWrap: "wrap",
+                gap: 10,
+                background: "linear-gradient(90deg, #f5f3ff 0%, #fdf2f8 100%)",
+                border: "1px solid #e9d5ff",
+              }}
+            >
+              <span style={{ fontSize: "0.86rem", fontWeight: 600, color: "var(--text)" }}>
+                🔔 Turn on notifications to see new messages even when you are outside TZChat.
+              </span>
+              <div style={{ display: "flex", gap: 8 }}>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  style={{ borderRadius: 999 }}
+                  onClick={async () => {
+                    const perm = await requestOsNotificationPermission();
+                    setShowNotifPrompt(false);
+                    if (perm === "granted") {
+                      saveNotifPrefs({ osPushEnabled: true });
+                      showOsNotification({
+                        title: "TZChat",
+                        body: "Notifications are enabled! You will be alerted when new messages arrive.",
+                        url: "/messages",
+                      });
+                      showToast("Notifications enabled!");
+                    }
+                  }}
+                >
+                  Allow
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => {
+                    sessionStorage.setItem("tzchat_notif_prompt_dismissed", "1");
+                    setShowNotifPrompt(false);
+                  }}
+                >
+                  Later
+                </button>
+              </div>
+            </div>
+          )}
           <Outlet />
         </main>
       </div>
