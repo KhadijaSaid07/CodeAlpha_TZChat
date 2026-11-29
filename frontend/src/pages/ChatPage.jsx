@@ -1218,7 +1218,7 @@ export default function ChatPage() {
               overflowY: "auto",
               overflowX: "hidden",
               padding: "16px 14px",
-              background: "#f4f3fb",
+              background: "var(--bg)",
               display: "flex",
               flexDirection: "column",
               gap: 12,
@@ -1251,7 +1251,7 @@ export default function ChatPage() {
               const quoted = m.reply_to ? messages.find((x) => x.id === m.reply_to) : null;
               const quotedText = quoted
                 ? isEncryptedEnvelope(quoted.content)
-                  ? decryptedMap[quoted.id] || "🔒 Encrypted message"
+                  ? decryptedMap[quoted.id] || "Message"
                   : quoted.content
                 : "";
               const senderAccent = getSenderColor(senderId);
@@ -1469,7 +1469,7 @@ export default function ChatPage() {
                           <em>Message deleted</em>
                         ) : (
                           renderMessageWithMentions(
-                            isEncryptedEnvelope(m.content) ? decryptedMap[m.id] || "🔒 Decrypting..." : m.content,
+                            isEncryptedEnvelope(m.content) ? decryptedMap[m.id] || "Loading..." : m.content,
                             isMe
                           )
                         )}
@@ -1910,14 +1910,14 @@ export default function ChatPage() {
                             }}
                           >
                             {m.status === "read"
-                              ? "✓✓ Read"
+                              ? "✓✓"
                               : m.status === "delivered"
-                              ? "✓✓ Delivered"
-                              : "✓ Sent"}
+                              ? "✓✓"
+                              : "✓"}
                           </span>
                         )}
                       </span>
-                      <span style={{ display: "flex", gap: 8, opacity: 0.85 }}>
+                      <span style={{ display: "flex", gap: 6, opacity: 0.9, alignItems: "center", flexShrink: 0, whiteSpace: "nowrap" }}>
                         {!m.is_deleted && typeof m.id === "number" && (
                           <button
                             type="button"
@@ -1925,8 +1925,9 @@ export default function ChatPage() {
                               setExpandReactPicker(false);
                               setReactingMsgId((cur) => (cur === m.id ? null : m.id));
                             }}
-                            style={{ background: "none", border: "none", color: "inherit", fontSize: "0.72rem", fontWeight: 600 }}
-                            title="React to message"
+                            style={{ background: "none", border: "none", color: "inherit", fontSize: "0.82rem", padding: "2px 3px", lineHeight: 1 }}
+                            title="React"
+                            aria-label="React"
                           >
                             😊
                           </button>
@@ -1934,17 +1935,21 @@ export default function ChatPage() {
                         <button
                           type="button"
                           onClick={() => setReplyTo(m)}
-                          style={{ background: "none", border: "none", color: "inherit", fontSize: "0.7rem", fontWeight: 600 }}
+                          style={{ background: "none", border: "none", color: "inherit", fontSize: "0.82rem", padding: "2px 3px", lineHeight: 1 }}
+                          title="Reply"
+                          aria-label="Reply"
                         >
-                          Reply
+                          ↩️
                         </button>
                         {!m.is_deleted && typeof m.id === "number" && (
                           <button
                             type="button"
                             onClick={() => openForwardModal(m)}
-                            style={{ background: "none", border: "none", color: "inherit", fontSize: "0.7rem", fontWeight: 600 }}
+                            style={{ background: "none", border: "none", color: "inherit", fontSize: "0.82rem", padding: "2px 3px", lineHeight: 1 }}
+                            title="Forward"
+                            aria-label="Forward"
                           >
-                            Forward
+                            ↪️
                           </button>
                         )}
                         {isMe && !m.is_deleted && !m._pending && !m._failed && m.content && (
@@ -1954,18 +1959,22 @@ export default function ChatPage() {
                               setEditingMsg(m);
                               setEditDraft(m.content);
                             }}
-                            style={{ background: "none", border: "none", color: "inherit", fontSize: "0.7rem", fontWeight: 600 }}
+                            style={{ background: "none", border: "none", color: "inherit", fontSize: "0.82rem", padding: "2px 3px", lineHeight: 1 }}
+                            title="Edit"
+                            aria-label="Edit"
                           >
-                            Edit
+                            ✏️
                           </button>
                         )}
                         {canDelete && (
                           <button
                             type="button"
                             onClick={() => handleDeleteMessage(m.id)}
-                            style={{ background: "none", border: "none", color: "inherit", fontSize: "0.7rem", fontWeight: 600 }}
+                            style={{ background: "none", border: "none", color: "inherit", fontSize: "0.82rem", padding: "2px 3px", lineHeight: 1 }}
+                            title="Delete"
+                            aria-label="Delete"
                           >
-                            Delete
+                            🗑️
                           </button>
                         )}
                       </span>
@@ -1983,7 +1992,7 @@ export default function ChatPage() {
             <form
               onSubmit={handleSaveEdit}
               style={{
-                background: "#eef2ff",
+                background: "var(--primary-light)",
                 borderTop: "1px solid var(--border)",
                 padding: "8px 12px",
                 display: "flex",
@@ -2059,7 +2068,7 @@ export default function ChatPage() {
               <span>
                 ↩ Replying to <strong>{replyTo.sender?.full_name || "message"}</strong>:{" "}
                 {(isEncryptedEnvelope(replyTo.content)
-                  ? decryptedMap[replyTo.id] || "🔒 Encrypted message"
+                  ? decryptedMap[replyTo.id] || "Message"
                   : replyTo.content
                 )?.slice(0, 55) || "Attachment"}
               </span>

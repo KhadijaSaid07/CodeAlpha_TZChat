@@ -373,7 +373,7 @@ class ConversationMessagesView(APIView):
             is_group_conv = conv.conversation_type == Conversation.TYPE_GROUP and conv.group_id
             title = conv.group.name if is_group_conv else request.user.full_name
             if msg.is_encrypted:
-                preview = "🔒 Encrypted message"
+                preview = "New message"
             else:
                 preview = msg.content.strip()[:90] if msg.content.strip() else "Sent an attachment"
             if is_group_conv:

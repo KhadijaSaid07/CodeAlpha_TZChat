@@ -67,16 +67,25 @@ class RegisterView(APIView):
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
 
-        # Generate email verification token (logged to console email backend in dev)
-        uid = urlsafe_base64_encode(force_bytes(user.pk))
-        token = default_token_generator.make_token(user)
+        frontend_url = os.getenv("FRONTEND_URL", "https://tzchat-theta.vercel.app").rstrip("/")
+        display_name = user.full_name or user.username
         send_mail(
-            subject="Welcome to TZChat! Verify your account",
+            subject="Welcome to TZChat - Your Account Is Ready!",
             message=(
-                f"Hello {user.full_name or user.username},\n\n"
-                f"Welcome to TZChat! Your account (@{user.username}) has been created successfully.\n"
-                f"Verification details: uid={uid}, token={token}\n\n"
-                f"- TZChat Team"
+                f"Dear {display_name},\n\n"
+                f"Welcome to TZChat! We are thrilled to have you join our community.\n\n"
+                f"Your account has been created successfully:\n"
+                f"  - Full Name: {display_name}\n"
+                f"  - Username: @{user.username}\n\n"
+                f"Here is what you can do right away on TZChat:\n"
+                f"  - Chat privately or in groups with real-time messaging, voice notes, photos, and videos\n"
+                f"  - Make instant audio and video calls with friends\n"
+                f"  - Share posts, explore communities, and customize your privacy settings\n\n"
+                f"Sign in anytime here:\n{frontend_url}/login\n\n"
+                f"If you ever need help, reach out to us anytime via the Contact page on TZChat.\n\n"
+                f"Warm regards,\n"
+                f"The TZChat Team\n"
+                f"Connect. Chat. Share."
             ),
             from_email=settings.DEFAULT_FROM_EMAIL,
             recipient_list=[user.email],
@@ -240,16 +249,16 @@ class PasswordResetRequestView(APIView):
             frontend_url = os.getenv("FRONTEND_URL", "https://tzchat-theta.vercel.app").rstrip("/")
             reset_link = f"{frontend_url}/forgot-password?uid={uid}&token={token}"
             send_mail(
-                subject="TZChat Password Reset",
+                subject="Reset Your TZChat Password",
                 message=(
-                    f"Hello {user.full_name or user.username},\n\n"
-                    f"You requested a password reset for your TZChat account.\n\n"
-                    f"Click this link to set a new password:\n{reset_link}\n\n"
-                    f"Or enter these codes manually on the Forgot Password page:\n"
-                    f"UID: {uid}\n"
-                    f"Token: {token}\n\n"
-                    f"If you did not request this, you can safely ignore this email.\n\n"
-                    f"- TZChat Team"
+                    f"Dear {user.full_name or user.username},\n\n"
+                    f"We received a request to reset the password for your TZChat account (@{user.username}).\n\n"
+                    f"Click the secure link below to choose a new password:\n"
+                    f"{reset_link}\n\n"
+                    f"If you did not request a password reset, you can safely ignore this email and your password will remain unchanged.\n\n"
+                    f"Best regards,\n"
+                    f"The TZChat Team\n"
+                    f"Connect. Chat. Share."
                 ),
                 from_email=settings.DEFAULT_FROM_EMAIL,
                 recipient_list=[user.email],

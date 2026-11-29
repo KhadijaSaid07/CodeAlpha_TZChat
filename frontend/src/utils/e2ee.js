@@ -140,20 +140,20 @@ export async function encryptForPeer(userId, peerPublicKeyJwk, plaintext) {
 
 export async function decryptFromPeer(userId, peerPublicKeyJwk, envelopeStr, isOwnMessage = false) {
   if (!isEncryptedEnvelope(envelopeStr)) return envelopeStr;
-  if (!isWebCryptoAvailable()) return "🔒 Encrypted message";
+  if (!isWebCryptoAvailable()) return "New message";
   try {
     const kp = await ensureDeviceKeyPair(userId);
-    if (!kp) return "🔒 Encrypted message";
+    if (!kp) return "New message";
     const parsed = JSON.parse(envelopeStr.slice(E2EE_PREFIX.length));
     // If we sent it, derive using the recipient's public key; if received, prefer sender's embedded key
     const remoteJwk = isOwnMessage ? peerPublicKeyJwk : parsed.spk || peerPublicKeyJwk;
-    if (!remoteJwk) return "🔒 Encrypted message";
+    if (!remoteJwk) return "New message";
     const aesKey = await deriveSharedAesKey(kp.privateKey, remoteJwk);
     const iv = base64ToBytes(parsed.iv);
     const ct = base64ToBytes(parsed.ct);
     const plainBuf = await window.crypto.subtle.decrypt({ name: "AES-GCM", iv }, aesKey, ct);
     return new TextDecoder().decode(plainBuf);
   } catch {
-    return "🔒 Encrypted on another device";
+    return "New message";
   }
 }

@@ -89,7 +89,7 @@ export default function MessagesPage() {
     if (!last) return "No messages yet";
     if (last.is_deleted) return "Message deleted";
     if (last.is_encrypted || (last.content && last.content.startsWith("e2ee:v1:"))) {
-      return "🔒 Encrypted message";
+      return "New message";
     }
     const attType = last.attachments?.[0]?.file_type;
     const attLabel =
@@ -371,10 +371,10 @@ export default function MessagesPage() {
                   gap: 12,
                   padding: "12px 14px",
                   borderRadius: 14,
-                  border: isUnread ? "1.5px solid #c7c9f8" : "1px solid var(--border)",
-                  color: "inherit",
-                  background: isUnread ? "#f3f1ff" : "var(--card)",
-                  boxShadow: isUnread ? "0 4px 12px rgba(79, 70, 229, 0.08)" : "none",
+                  border: isUnread ? "1.5px solid var(--primary)" : "1px solid var(--border)",
+                  color: "var(--text)",
+                  background: isUnread ? "var(--primary-light)" : "var(--card)",
+                  boxShadow: isUnread ? "0 4px 12px rgba(79, 70, 229, 0.14)" : "none",
                 }}
               >
                 <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0, flex: 1 }}>

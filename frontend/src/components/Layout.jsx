@@ -90,7 +90,7 @@ export default function Layout() {
                 ? topUnread.group_name || "TZChat Group"
                 : topUnread?.participants?.find((p) => p.id !== user?.id)?.full_name || "TZChat";
             const preview = topUnread?.last_message?.is_encrypted
-              ? "🔒 You have a new encrypted message"
+              ? "You have a new message"
               : topUnread?.last_message?.content || "You have a new message";
             showOsNotification({
               title: senderTitle,
