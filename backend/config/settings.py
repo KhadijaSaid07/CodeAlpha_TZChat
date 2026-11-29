@@ -135,9 +135,29 @@ if os.getenv("CLOUDINARY_URL"):
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 AUTH_USER_MODEL = "accounts.User"
-EMAIL_BACKEND = os.getenv(
-    "EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend"
-)
+
+# Email Configuration (auto-switches to Google Apps Script, Brevo HTTPS API, or SMTP when env vars are set)
+GMAIL_SCRIPT_URL = os.getenv("GMAIL_SCRIPT_URL", "").strip()
+GMAIL_SCRIPT_SECRET = os.getenv("GMAIL_SCRIPT_SECRET", "").strip()
+BREVO_API_KEY = os.getenv("BREVO_API_KEY", "").strip()
+DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "noreply@tzchat.local").strip()
+DEFAULT_FROM_NAME = os.getenv("DEFAULT_FROM_NAME", "TZChat").strip()
+EMAIL_HOST = os.getenv("EMAIL_HOST", "smtp.gmail.com")
+EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
+EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS", "True").lower() == "true"
+EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "").strip()
+EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "").strip()
+
+if os.getenv("EMAIL_BACKEND"):
+    EMAIL_BACKEND = os.getenv("EMAIL_BACKEND")
+elif GMAIL_SCRIPT_URL:
+    EMAIL_BACKEND = "config.email_backend.GoogleAppsScriptEmailBackend"
+elif BREVO_API_KEY:
+    EMAIL_BACKEND = "config.email_backend.BrevoAPIEmailBackend"
+elif EMAIL_HOST_USER and EMAIL_HOST_PASSWORD:
+    EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+else:
+    EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 
 # Django REST Framework
 REST_FRAMEWORK = {

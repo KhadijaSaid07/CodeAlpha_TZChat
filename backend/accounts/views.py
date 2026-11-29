@@ -69,9 +69,14 @@ class RegisterView(APIView):
         uid = urlsafe_base64_encode(force_bytes(user.pk))
         token = default_token_generator.make_token(user)
         send_mail(
-            subject="Verify your TZChat account",
-            message=f"Verify your email using uid={uid} and token={token}",
-            from_email="noreply@tzchat.local",
+            subject="Welcome to TZChat! Verify your account",
+            message=(
+                f"Hello {user.full_name or user.username},\n\n"
+                f"Welcome to TZChat! Your account (@{user.username}) has been created successfully.\n"
+                f"Verification details: uid={uid}, token={token}\n\n"
+                f"- TZChat Team"
+            ),
+            from_email=settings.DEFAULT_FROM_EMAIL,
             recipient_list=[user.email],
             fail_silently=True,
         )
@@ -231,9 +236,17 @@ class PasswordResetRequestView(APIView):
             uid = urlsafe_base64_encode(force_bytes(user.pk))
             token = default_token_generator.make_token(user)
             send_mail(
-                subject="TZChat Password Reset",
-                message=f"Reset your password using uid={uid} and token={token}",
-                from_email="noreply@tzchat.local",
+                subject="TZChat Password Reset Code",
+                message=(
+                    f"Hello {user.full_name or user.username},\n\n"
+                    f"You requested a password reset for your TZChat account.\n"
+                    f"Use these details on the Forgot Password page:\n\n"
+                    f"UID: {uid}\n"
+                    f"Token: {token}\n\n"
+                    f"If you did not request this, you can safely ignore this email.\n\n"
+                    f"- TZChat Team"
+                ),
+                from_email=settings.DEFAULT_FROM_EMAIL,
                 recipient_list=[user.email],
                 fail_silently=True,
             )
