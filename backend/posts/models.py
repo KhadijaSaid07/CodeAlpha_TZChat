@@ -39,6 +39,7 @@ class Post(models.Model):
     visibility = models.CharField(
         max_length=20, choices=VISIBILITY_CHOICES, default=VISIBILITY_PUBLIC
     )
+    reposts_count = models.PositiveIntegerField(default=0)
     is_removed = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

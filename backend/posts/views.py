@@ -353,7 +353,6 @@ class PostRepostView(APIView):
         parts = [p for p in [note, repost_header, orig.content] if p]
         new_post = Post.objects.create(
             author=request.user,
-            post_type=orig.post_type,
             content="\n\n".join(parts),
             visibility=visibility,
         )
@@ -366,7 +365,12 @@ class PostRepostView(APIView):
             dup_vid.video.name = vid.video.name
             dup_vid.save()
 
-        return Response(PostSerializer(new_post, context={"request": request}).data, status=status.HTTP_201_CREATED)
+        Post.objects.filter(pk=orig.pk).update(reposts_count=orig.reposts_count + 1)
+        orig.refresh_from_db(fields=["reposts_count"])
+
+        data = PostSerializer(new_post, context={"request": request}).data
+        data["original_reposts_count"] = orig.reposts_count
+        return Response(data, status=status.HTTP_201_CREATED)
 
 
 class ExploreUsersView(APIView):

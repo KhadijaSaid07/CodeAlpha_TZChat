@@ -22,6 +22,7 @@ export default function PostCard({ post, onDeleted }) {
   const [reposting, setReposting] = useState(false);
   const [repostNote, setRepostNote] = useState("");
   const [repostBusy, setRepostBusy] = useState(false);
+  const [repostsCount, setRepostsCount] = useState(post.reposts_count || 0);
   const [lightboxImg, setLightboxImg] = useState(null);
   const [lightboxVideo, setLightboxVideo] = useState(null);
 
@@ -116,10 +117,11 @@ export default function PostCard({ post, onDeleted }) {
     e.preventDefault();
     setRepostBusy(true);
     try {
-      await apiRequest(`/api/posts/${post.id}/repost/`, {
+      const res = await apiRequest(`/api/posts/${post.id}/repost/`, {
         method: "POST",
         body: JSON.stringify({ note: repostNote.trim(), visibility: "public" }),
       });
+      setRepostsCount(res?.original_reposts_count ?? repostsCount + 1);
       setReposting(false);
       setRepostNote("");
       showToast("Reposted to your feed!");
@@ -358,7 +360,7 @@ export default function PostCard({ post, onDeleted }) {
           💬 {commentsCount} Comment{commentsCount === 1 ? "" : "s"}
         </button>
         <button type="button" className="post-action-btn" onClick={() => setReposting((v) => !v)}>
-          🔁 Repost
+          🔁 {repostsCount} Repost{repostsCount === 1 ? "" : "s"}
         </button>
       </div>
 

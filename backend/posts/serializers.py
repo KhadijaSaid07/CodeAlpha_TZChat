@@ -101,6 +101,7 @@ class PostSerializer(serializers.ModelSerializer):
             "videos",
             "likes_count",
             "comments_count",
+            "reposts_count",
             "is_liked",
             "created_at",
             "updated_at",
