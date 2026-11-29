@@ -118,7 +118,33 @@ export default function AdminSettingsPage() {
 
   return (
     <div className="card" style={{ display: "grid", gap: 16 }}>
-      <h2>⚙️ Admin Settings</h2>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
+        <h2 style={{ margin: 0 }}>⚙️ Admin Settings</h2>
+        <div style={{ display: "flex", gap: 8 }}>
+          <button
+            type="button"
+            className="btn btn-outline btn-sm"
+            onClick={() => {
+              document.documentElement.setAttribute("data-theme", "light");
+              localStorage.setItem("tzchat_theme", "light");
+              showToast("Light mode enabled");
+            }}
+          >
+            ☀️ Light Mode
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={() => {
+              document.documentElement.setAttribute("data-theme", "dark");
+              localStorage.setItem("tzchat_theme", "dark");
+              showToast("Dark mode enabled");
+            }}
+          >
+            🌙 Dark Mode
+          </button>
+        </div>
+      </div>
 
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         <button type="button" className={`btn btn-sm ${tab === "profile" ? "btn-primary" : "btn-ghost"}`} onClick={() => setTab("profile")}>Admin Profile</button>

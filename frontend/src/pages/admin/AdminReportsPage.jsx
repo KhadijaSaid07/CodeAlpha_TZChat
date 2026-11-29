@@ -4,7 +4,7 @@ import { apiRequest, apiUrl, getAccessToken } from "../../api/client";
 import { useToast } from "../../context/ToastContext";
 
 export default function AdminReportsPage() {
-  const { showToast } = useToast();
+  const { showToast, askConfirm } = useToast();
   const [searchParams] = useSearchParams();
   const [reports, setReports] = useState([]);
   const [category, setCategory] = useState("");
@@ -46,8 +46,20 @@ export default function AdminReportsPage() {
         method: "POST",
         body: JSON.stringify({ status: statusVal, resolution_note: `Marked ${statusVal}`, remove_post: removePost }),
       });
-      showToast(`Report #${id} marked as ${statusVal}.`);
+      showToast(`Report #${id} marked as ${statusVal.replace("_", " ")}.`);
       loadReports();
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  }
+
+  async function handleDeleteReport(id) {
+    const ok = await askConfirm(`Permanently delete Report #${id}?`);
+    if (!ok) return;
+    try {
+      await apiRequest(`/api/admin-api/reports/${id}/decision/`, { method: "DELETE" });
+      setReports((prev) => prev.filter((r) => r.id !== id));
+      showToast(`Report #${id} deleted.`);
     } catch (err) {
       showToast(err.message, "error");
     }
@@ -124,23 +136,42 @@ export default function AdminReportsPage() {
         <p style={{ color: "var(--muted)" }}>No reports match this filter.</p>
       ) : (
         <div style={{ display: "grid", gap: 10 }}>
-          {reports.map((r) => (
-            <div key={r.id} style={{ padding: 12, border: "1px solid var(--border)", borderRadius: 10, display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
-              <div>
-                <strong>#{r.id} [{r.category.toUpperCase()}] · {r.reason}</strong>{" "}
-                <span className="pill pill-amber">{r.status}</span>
-                <div style={{ fontSize: "0.84rem", color: "var(--muted)" }}>
-                  By @{r.reporter_username} · Target: {r.reported_username ? `@${r.reported_username}` : `${r.category}#${r.reported_post || r.reported_group || r.id}`} · {new Date(r.created_at).toLocaleString()}
+          {reports.map((r) => {
+            const statusPill =
+              r.status === "resolved"
+                ? "pill pill-green"
+                : r.status === "rejected"
+                ? "pill pill-red"
+                : r.status === "under_review"
+                ? "pill pill-blue"
+                : "pill pill-amber";
+            return (
+              <div key={r.id} style={{ padding: 12, border: "1px solid var(--border)", borderRadius: 10, display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
+                <div>
+                  <strong>#{r.id} [{r.category.toUpperCase()}] · {r.reason}</strong>{" "}
+                  <span className={statusPill}>{r.status.replace("_", " ")}</span>
+                  <div style={{ fontSize: "0.84rem", color: "var(--muted)" }}>
+                    By @{r.reporter_username} · Target: {r.reported_username ? `@${r.reported_username}` : `${r.category}#${r.reported_post || r.reported_group || r.id}`} · {new Date(r.created_at).toLocaleString()}
+                  </div>
+                  {r.description && <p style={{ marginTop: 4 }}>{r.description}</p>}
                 </div>
-                {r.description && <p style={{ marginTop: 4 }}>{r.description}</p>}
+                <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+                  <button type="button" className="btn btn-outline btn-sm" onClick={() => handleDecision(r.id, "under_review", false)}>
+                    Review
+                  </button>
+                  <button type="button" className="btn btn-primary btn-sm" onClick={() => handleDecision(r.id, "resolved", Boolean(r.reported_post))}>
+                    Resolve
+                  </button>
+                  <button type="button" className="btn btn-outline btn-sm" onClick={() => handleDecision(r.id, "rejected", false)}>
+                    Reject
+                  </button>
+                  <button type="button" className="btn btn-danger btn-sm" onClick={() => handleDeleteReport(r.id)}>
+                    🗑️ Delete
+                  </button>
+                </div>
               </div>
-              <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-                <button type="button" className="btn btn-outline btn-sm" onClick={() => handleDecision(r.id, "under_review", false)}>Review</button>
-                <button type="button" className="btn btn-primary btn-sm" onClick={() => handleDecision(r.id, "resolved", Boolean(r.reported_post))}>Resolve</button>
-                <button type="button" className="btn btn-danger btn-sm" onClick={() => handleDecision(r.id, "rejected", false)}>Reject</button>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

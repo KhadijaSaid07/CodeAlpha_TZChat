@@ -293,7 +293,12 @@ class AdminReportDecisionView(APIView):
             report.reported_post.is_removed = True
             report.reported_post.save(update_fields=["is_removed"])
 
-        action_name = "report_rejection" if report.status == Report.STATUS_REJECTED else "report_resolution"
+        if report.status == Report.STATUS_REJECTED:
+            action_name = "report_rejection"
+        elif report.status == Report.STATUS_UNDER_REVIEW:
+            action_name = "report_review"
+        else:
+            action_name = "report_resolution"
         record_audit_log(
             actor=request.user,
             action=action_name,
@@ -303,6 +308,27 @@ class AdminReportDecisionView(APIView):
             request=request,
         )
         return Response(ReportSerializer(report).data)
+
+    @extend_schema(
+        tags=["Reports"],
+        summary="Delete a report permanently",
+        responses={200: OpenApiResponse(description="Report deleted")},
+    )
+    def delete(self, request, pk):
+        if not has_admin_permission(request.user, "can_view_reports"):
+            return Response({"detail": "Permission denied."}, status=status.HTTP_403_FORBIDDEN)
+        report = get_object_or_404(Report, pk=pk)
+        report_category = report.category
+        report.delete()
+        record_audit_log(
+            actor=request.user,
+            action="report_deletion",
+            target_type="Report",
+            target_id=pk,
+            metadata={"category": report_category},
+            request=request,
+        )
+        return Response({"message": f"Report #{pk} deleted."})
 
 
 class AdminReportExportPDFView(APIView):

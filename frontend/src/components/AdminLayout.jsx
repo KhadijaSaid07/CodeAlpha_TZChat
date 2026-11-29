@@ -33,6 +33,18 @@ export default function AdminLayout() {
   const [unreadNotifs, setUnreadNotifs] = useState(0);
   const [search, setSearch] = useState("");
   const [openMenus, setOpenMenus] = useState({ users: false, posts: false, reports: false });
+  const [theme, setTheme] = useState(() => localStorage.getItem("tzchat_theme") || "light");
+
+  function toggleTheme() {
+    const next = theme === "dark" ? "light" : "dark";
+    setTheme(next);
+    document.documentElement.setAttribute("data-theme", next);
+    try {
+      localStorage.setItem("tzchat_theme", next);
+    } catch {
+      // Ignore
+    }
+  }
 
   const isSuper = user?.role === "super_admin";
   const perms = user?.admin_permissions || {};
@@ -125,36 +137,39 @@ export default function AdminLayout() {
         </form>
 
         <div className="topbar-actions" style={{ position: "relative" }}>
+          <button
+            type="button"
+            onClick={toggleTheme}
+            className="topbar-icon-btn"
+            aria-label="Toggle Light and Dark Mode"
+            title={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
+            style={{ fontSize: "1rem" }}
+          >
+            {theme === "dark" ? "☀️" : "🌙"}
+          </button>
+
           <NavLink
             to="/admin/notifications"
-            className="btn btn-ghost btn-sm"
-            style={{ borderRadius: 999, background: "#f1f5f9" }}
+            className="topbar-icon-btn"
             aria-label="Admin notifications"
+            title="Admin Notifications"
           >
-            🔔 {unreadNotifs > 0 && <span className="badge-count">{unreadNotifs}</span>}
+            🔔 {unreadNotifs > 0 && <span className="topbar-icon-badge">{unreadNotifs}</span>}
           </NavLink>
 
           <button
             type="button"
             onClick={() => setProfileMenuOpen((v) => !v)}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 8,
-              background: "#f8fafc",
-              border: "1px solid var(--border)",
-              borderRadius: 999,
-              padding: "4px 12px 4px 4px",
-            }}
+            className="topbar-profile-pill"
           >
-            <UserAvatar src={user?.profile_picture_url} name={user?.full_name || "Admin"} size={34} />
+            <UserAvatar src={user?.profile_picture_url} name={user?.full_name || "Admin"} size={32} />
             <div style={{ textAlign: "left", lineHeight: 1.15 }} className="hide-mobile">
               <div style={{ fontSize: "0.84rem", fontWeight: 700 }}>{user?.full_name}</div>
-              <div style={{ fontSize: "0.72rem", color: "#2563eb", fontWeight: 600 }}>
+              <div style={{ fontSize: "0.72rem", color: "#c4b5fd", fontWeight: 600 }}>
                 {isSuper ? "Super Admin" : "Admin"}
               </div>
             </div>
-            <span style={{ fontSize: "0.7rem", color: "var(--muted)" }}>▾</span>
+            <span style={{ fontSize: "0.7rem", color: "rgba(255,255,255,0.72)" }}>▾</span>
           </button>
 
           {profileMenuOpen && (
