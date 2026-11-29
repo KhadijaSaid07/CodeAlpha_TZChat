@@ -138,8 +138,8 @@ export async function showOsNotification({
     prefs.hidePreview && !highPriority ? "New message on TZChat" : body || "New notification";
   const options = {
     body: finalBody,
-    icon: "/tz-icon.svg",
-    badge: "/tz-icon.svg",
+    icon: "/tz-icon-192.png",
+    badge: "/tz-badge-96.png",
     tag,
     renotify: true,
     requireInteraction: Boolean(highPriority),

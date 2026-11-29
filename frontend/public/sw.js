@@ -1,6 +1,6 @@
 // TZChat Service Worker: Offline App Shell Caching + Real OS Push Notifications
-const CACHE_NAME = "tzchat-shell-v1";
-const APP_SHELL = ["/", "/index.html", "/manifest.json", "/tz-icon.svg"];
+const CACHE_NAME = "tzchat-shell-v2";
+const APP_SHELL = ["/", "/index.html", "/manifest.json", "/tz-icon.svg", "/tz-icon-192.png", "/tz-badge-96.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -58,8 +58,8 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification(payload.title || "TZChat", {
       body: payload.body || "New message",
-      icon: "/tz-icon.svg",
-      badge: "/tz-icon.svg",
+      icon: "/tz-icon-192.png",
+      badge: "/tz-badge-96.png",
       tag: payload.conversation_id ? `tzchat-conv-${payload.conversation_id}` : "tzchat-notif",
       renotify: true,
       data: { url: payload.url || "/messages" },
