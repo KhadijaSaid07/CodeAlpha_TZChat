@@ -36,6 +36,42 @@ export default function Layout() {
   const [inviteOpen, setInviteOpen] = useState(false);
   const [theme, setTheme] = useState(() => localStorage.getItem("tzchat_theme") || "light");
   const [incomingCall, setIncomingCall] = useState(null);
+  const [liveNotif, setLiveNotif] = useState(null);
+  const [installPrompt, setInstallPrompt] = useState(null);
+  const [isStandalone, setIsStandalone] = useState(() =>
+    typeof window !== "undefined" &&
+    (window.matchMedia?.("(display-mode: standalone)")?.matches || window.navigator.standalone === true)
+  );
+
+  useEffect(() => {
+    const onBeforeInstall = (e) => {
+      e.preventDefault();
+      setInstallPrompt(e);
+    };
+    const onInstalled = () => {
+      setInstallPrompt(null);
+      setIsStandalone(true);
+      showToast("TZChat installed on your device!");
+    };
+    window.addEventListener("beforeinstallprompt", onBeforeInstall);
+    window.addEventListener("appinstalled", onInstalled);
+    return () => {
+      window.removeEventListener("beforeinstallprompt", onBeforeInstall);
+      window.removeEventListener("appinstalled", onInstalled);
+    };
+  }, []);
+
+  async function handleInstallApp() {
+    if (installPrompt) {
+      installPrompt.prompt();
+      const choice = await installPrompt.userChoice.catch(() => null);
+      if (choice?.outcome === "accepted") {
+        setInstallPrompt(null);
+      }
+      return;
+    }
+    showToast("Open browser menu (⋮ or Share) and tap 'Install app' or 'Add to Home screen'.");
+  }
 
   function toggleTheme() {
     const next = theme === "dark" ? "light" : "dark";
@@ -52,6 +88,13 @@ export default function Layout() {
     return Notification.permission === "default" && !sessionStorage.getItem("tzchat_notif_prompt_dismissed");
   });
   const prevCountsRef = useRef({ initialized: false, msgs: 0, notifs: 0 });
+
+  // Auto-dismiss live in-app notification banner after 6 seconds
+  useEffect(() => {
+    if (!liveNotif) return undefined;
+    const t = setTimeout(() => setLiveNotif(null), 6000);
+    return () => clearTimeout(t);
+  }, [liveNotif]);
 
   // Play real incoming phone ringtone + vibration while an incoming call is ringing
   useEffect(() => {
@@ -116,7 +159,11 @@ export default function Layout() {
     subscribeBrowserToWebPush();
     const onManualRefresh = () => loadBadges(false);
     window.addEventListener("user-notif-updated", onManualRefresh);
-    const bgPoll = setInterval(() => loadBadges(true), 12000);
+    const bgPoll = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        loadBadges(true);
+      }
+    }, 25000);
 
     // Real-time user notification WebSocket (updates badges + shows OS/phone push alerts)
     let cancelled = false;
@@ -152,6 +199,11 @@ export default function Layout() {
             const onSameChat =
               p.url && window.location.pathname === p.url && document.visibilityState === "visible";
             if (!onSameChat) {
+              setLiveNotif({
+                title: p.title || "TZChat",
+                body: p.body || "New message",
+                url: p.url || "/messages",
+              });
               showOsNotification({
                 title: p.title || "TZChat",
                 body: p.body || "New message",
@@ -301,6 +353,19 @@ export default function Layout() {
               >
                 <span className="nav-item-label">🤝 Invite Friends</span>
               </button>
+              {!isStandalone && (
+                <button
+                  type="button"
+                  className="nav-item"
+                  style={{ background: "none", border: "none", textAlign: "left", width: "100%" }}
+                  onClick={() => {
+                    setProfileMenuOpen(false);
+                    handleInstallApp();
+                  }}
+                >
+                  <span className="nav-item-label">📲 Install App</span>
+                </button>
+              )}
               <hr style={{ border: "none", borderTop: "1px solid var(--border)", margin: "4px 0" }} />
               <button
                 type="button"
@@ -369,6 +434,16 @@ export default function Layout() {
           >
             <span className="nav-item-label">🤝 Invite Friends</span>
           </button>
+          {!isStandalone && (
+            <button
+              type="button"
+              className="nav-item"
+              onClick={handleInstallApp}
+              style={{ background: "none", border: "none", width: "100%", textAlign: "left" }}
+            >
+              <span className="nav-item-label">📲 Install App</span>
+            </button>
+          )}
 
           <div className="sidebar-footer-push">
             <hr style={{ border: "none", borderTop: "1px solid rgba(255,255,255,0.14)", margin: "8px 0 6px" }} />
@@ -384,6 +459,46 @@ export default function Layout() {
         </aside>
 
         <main>
+          {liveNotif && (
+            <div
+              className="card"
+              onClick={() => {
+                const target = liveNotif.url;
+                setLiveNotif(null);
+                if (target) navigate(target);
+              }}
+              style={{
+                marginBottom: 12,
+                padding: "10px 14px",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 10,
+                cursor: "pointer",
+                background: "var(--card)",
+                border: "1.5px solid var(--primary)",
+                color: "var(--text)",
+                boxShadow: "0 6px 20px rgba(79, 70, 229, 0.22)",
+              }}
+            >
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontWeight: 700, fontSize: "0.88rem" }}>🔔 {liveNotif.title}</div>
+                <div style={{ fontSize: "0.82rem", color: "var(--muted)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                  {liveNotif.body}
+                </div>
+              </div>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setLiveNotif(null);
+                }}
+              >
+                ✕
+              </button>
+            </div>
+          )}
           {incomingCall && (
             <div
               className="card"

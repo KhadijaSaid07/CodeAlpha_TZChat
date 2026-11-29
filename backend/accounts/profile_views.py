@@ -199,7 +199,10 @@ class CoverManageView(APIView):
 
         profile = _get_or_create_profile(request.user)
         if profile.cover_image:
-            profile.cover_image.delete(save=False)
+            try:
+                profile.cover_image.delete(save=False)
+            except Exception:
+                pass
         profile.cover_image = serializer.validated_data["image"]
         profile.save()
 

@@ -1,21 +1,9 @@
+import { lazy, Suspense } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
-import AdminLayout from "./components/AdminLayout";
 import Layout from "./components/Layout";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { CallProvider } from "./context/CallContext";
 import { ToastProvider } from "./context/ToastContext";
-import AdminAnalyticsPage from "./pages/admin/AdminAnalyticsPage";
-import AdminAuditLogsPage from "./pages/admin/AdminAuditLogsPage";
-import AdminContactsPage from "./pages/admin/AdminContactsPage";
-import AdminDashboardPage from "./pages/admin/AdminDashboardPage";
-import AdminGroupsPage from "./pages/admin/AdminGroupsPage";
-import AdminMessagesPage from "./pages/admin/AdminMessagesPage";
-import AdminNotificationsPage from "./pages/admin/AdminNotificationsPage";
-import AdminPostsPage from "./pages/admin/AdminPostsPage";
-import AdminReportsPage from "./pages/admin/AdminReportsPage";
-import AdminSettingsPage from "./pages/admin/AdminSettingsPage";
-import AdminUserActivitiesPage from "./pages/admin/AdminUserActivitiesPage";
-import AdminUsersPage from "./pages/admin/AdminUsersPage";
 import ChatPage from "./pages/ChatPage";
 import ExplorePage from "./pages/ExplorePage";
 import ForgotPasswordPage from "./pages/ForgotPasswordPage";
@@ -30,6 +18,20 @@ import RegisterPage from "./pages/RegisterPage";
 import SettingsPage from "./pages/SettingsPage";
 import TermsPage from "./pages/TermsPage";
 import WelcomePage from "./pages/WelcomePage";
+
+const AdminLayout = lazy(() => import("./components/AdminLayout"));
+const AdminAnalyticsPage = lazy(() => import("./pages/admin/AdminAnalyticsPage"));
+const AdminAuditLogsPage = lazy(() => import("./pages/admin/AdminAuditLogsPage"));
+const AdminContactsPage = lazy(() => import("./pages/admin/AdminContactsPage"));
+const AdminDashboardPage = lazy(() => import("./pages/admin/AdminDashboardPage"));
+const AdminGroupsPage = lazy(() => import("./pages/admin/AdminGroupsPage"));
+const AdminMessagesPage = lazy(() => import("./pages/admin/AdminMessagesPage"));
+const AdminNotificationsPage = lazy(() => import("./pages/admin/AdminNotificationsPage"));
+const AdminPostsPage = lazy(() => import("./pages/admin/AdminPostsPage"));
+const AdminReportsPage = lazy(() => import("./pages/admin/AdminReportsPage"));
+const AdminSettingsPage = lazy(() => import("./pages/admin/AdminSettingsPage"));
+const AdminUserActivitiesPage = lazy(() => import("./pages/admin/AdminUserActivitiesPage"));
+const AdminUsersPage = lazy(() => import("./pages/admin/AdminUsersPage"));
 
 function isAdminUser(user) {
   return Boolean(user && (user.role === "admin" || user.role === "super_admin"));
@@ -108,7 +110,15 @@ export default function App() {
 
             {/* Admin Portal Routes */}
             <Route path="/admin/login" element={<Navigate to="/login" replace />} />
-            <Route element={<AdminRoute><AdminLayout /></AdminRoute>}>
+            <Route
+              element={
+                <AdminRoute>
+                  <Suspense fallback={<div style={{ padding: 24, textAlign: "center", color: "var(--muted)" }}>Loading...</div>}>
+                    <AdminLayout />
+                  </Suspense>
+                </AdminRoute>
+              }
+            >
               <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
               <Route path="/admin/users" element={<AdminUsersPage />} />
               <Route path="/admin/posts" element={<AdminPostsPage />} />

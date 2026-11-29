@@ -487,8 +487,8 @@ export default function ChatPage() {
   }
 
   useEffect(() => {
-    if (shouldAutoScrollRef.current) {
-      bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    if (shouldAutoScrollRef.current && listRef.current) {
+      listRef.current.scrollTop = listRef.current.scrollHeight;
     }
   }, [messages.length]);
 
@@ -1103,6 +1103,7 @@ export default function ChatPage() {
               </button>
               <button
                 type="button"
+                title={selectMode ? "Done selecting" : "Clear messages"}
                 onClick={() => {
                   setSelectMode((v) => !v);
                   setSelectedMsgIds([]);
@@ -1111,31 +1112,44 @@ export default function ChatPage() {
                   background: selectMode ? "#fff" : "rgba(255,255,255,0.18)",
                   color: selectMode ? "var(--primary)" : "#fff",
                   border: "none",
-                  padding: "6px 11px",
-                  borderRadius: 20,
-                  fontSize: "0.78rem",
+                  padding: selectMode ? "6px 10px" : "0",
+                  width: selectMode ? "auto" : 34,
+                  height: 34,
+                  borderRadius: 999,
+                  fontSize: selectMode ? "0.76rem" : "0.9rem",
                   fontWeight: 700,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  flexShrink: 0,
                 }}
               >
-                {selectMode ? "Done" : "Clear"}
+                {selectMode ? "Done" : "🧹"}
               </button>
             </>
           )}
           {isGroup && groupInfo && (
             <button
               type="button"
+              title={showGroupPanel ? "Back to Chat" : "Group Info"}
               onClick={() => setShowGroupPanel((v) => !v)}
               style={{
                 background: showGroupPanel ? "#fff" : "rgba(255,255,255,0.2)",
                 color: showGroupPanel ? "var(--primary)" : "#fff",
                 border: "none",
-                padding: "6px 12px",
-                borderRadius: 20,
-                fontSize: "0.8rem",
+                padding: showGroupPanel ? "6px 10px" : "0",
+                width: showGroupPanel ? "auto" : 34,
+                height: 34,
+                borderRadius: 999,
+                fontSize: showGroupPanel ? "0.76rem" : "0.92rem",
                 fontWeight: 700,
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                flexShrink: 0,
               }}
             >
-              {showGroupPanel ? "Chat" : "Group Info"}
+              {showGroupPanel ? "Chat" : "ℹ️"}
             </button>
           )}
         </div>
@@ -1891,8 +1905,8 @@ export default function ChatPage() {
                         borderTop: isMe ? "1px solid rgba(255,255,255,0.14)" : "1px solid #f1f0f9",
                       }}
                     >
-                      <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                        <span style={{ opacity: 0.85 }}>
+                      <span style={{ display: "inline-flex", alignItems: "center", gap: 6, whiteSpace: "nowrap", flexShrink: 0 }}>
+                        <span style={{ opacity: 0.85, whiteSpace: "nowrap" }}>
                           {new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                           {m.is_edited && !m.is_deleted ? " · edited" : ""}
                         </span>

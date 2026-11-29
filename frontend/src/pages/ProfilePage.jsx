@@ -172,10 +172,28 @@ export default function ProfilePage() {
           {isOwn && (
             <label
               className="btn btn-outline btn-sm"
-              style={{ position: "absolute", right: 12, bottom: 12, background: "var(--card)", color: "var(--text)" }}
+              style={{
+                position: "absolute",
+                right: 12,
+                top: 12,
+                zIndex: 5,
+                cursor: "pointer",
+                background: "var(--card)",
+                color: "var(--text)",
+                boxShadow: "0 2px 10px rgba(0,0,0,0.22)",
+              }}
             >
-              Change Cover
-              <input type="file" accept="image/*" hidden onChange={(e) => handleImageUpload("cover", e.target.files?.[0])} />
+              📷 Change Cover
+              <input
+                type="file"
+                accept="image/*"
+                hidden
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  e.target.value = "";
+                  if (f) handleImageUpload("cover", f);
+                }}
+              />
             </label>
           )}
         </div>
