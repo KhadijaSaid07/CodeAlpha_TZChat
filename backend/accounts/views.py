@@ -1,3 +1,5 @@
+import os
+
 from django.conf import settings
 from django.core.cache import cache
 from django.contrib.auth.tokens import default_token_generator
@@ -235,12 +237,15 @@ class PasswordResetRequestView(APIView):
         if user:
             uid = urlsafe_base64_encode(force_bytes(user.pk))
             token = default_token_generator.make_token(user)
+            frontend_url = os.getenv("FRONTEND_URL", "https://tzchat-theta.vercel.app").rstrip("/")
+            reset_link = f"{frontend_url}/forgot-password?uid={uid}&token={token}"
             send_mail(
-                subject="TZChat Password Reset Code",
+                subject="TZChat Password Reset",
                 message=(
                     f"Hello {user.full_name or user.username},\n\n"
-                    f"You requested a password reset for your TZChat account.\n"
-                    f"Use these details on the Forgot Password page:\n\n"
+                    f"You requested a password reset for your TZChat account.\n\n"
+                    f"Click this link to set a new password:\n{reset_link}\n\n"
+                    f"Or enter these codes manually on the Forgot Password page:\n"
                     f"UID: {uid}\n"
                     f"Token: {token}\n\n"
                     f"If you did not request this, you can safely ignore this email.\n\n"
