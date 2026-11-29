@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { apiRequest } from "../../api/client";
+import { apiRequest, apiUrl } from "../../api/client";
 import UserAvatar from "../../components/UserAvatar";
 import { useToast } from "../../context/ToastContext";
 
@@ -40,15 +40,31 @@ export default function AdminPostsPage() {
 
   async function handleTogglePost(post) {
     const nextRemoved = !post.is_removed;
-    const ok = await askConfirm(`${nextRemoved ? "Remove" : "Restore"} Post #${post.id}?`);
+    const ok = await askConfirm(`${nextRemoved ? "Hide/Remove" : "Restore"} Post #${post.id}?`);
     if (!ok) return;
     try {
       await apiRequest(`/api/admin-api/posts/${post.id}/moderate/`, {
         method: "POST",
         body: JSON.stringify({ is_removed: nextRemoved, reason: "Moderated by admin" }),
       });
-      showToast(`Post #${post.id} ${nextRemoved ? "removed" : "restored"}!`);
+      showToast(`Post #${post.id} ${nextRemoved ? "removed (can be restored later)" : "restored"}!`);
       loadPosts();
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  }
+
+  async function handlePermanentDelete(post) {
+    const ok = await askConfirm(
+      `Permanently delete Post #${post.id} by @${post.author?.username || "user"}? This cannot be undone.`
+    );
+    if (!ok) return;
+    try {
+      await apiRequest(`/api/admin-api/posts/${post.id}/moderate/`, {
+        method: "DELETE",
+      });
+      showToast(`Post #${post.id} permanently deleted.`);
+      setPosts((prev) => prev.filter((item) => item.id !== post.id));
     } catch (err) {
       showToast(err.message, "error");
     }
@@ -99,29 +115,36 @@ export default function AdminPostsPage() {
                     </div>
                   </div>
                 </div>
-                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                   <span className={p.is_removed ? "pill pill-red" : "pill pill-green"}>
                     {p.is_removed ? "Removed" : "Active"}
                   </span>
                   <button
                     type="button"
-                    className={`btn btn-sm ${p.is_removed ? "btn-outline" : "btn-danger"}`}
+                    className={`btn btn-sm ${p.is_removed ? "btn-primary" : "btn-outline"}`}
                     onClick={() => handleTogglePost(p)}
                   >
-                    {p.is_removed ? "Restore" : "Remove"}
+                    {p.is_removed ? "♻️ Restore" : "🚫 Remove"}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-danger"
+                    onClick={() => handlePermanentDelete(p)}
+                  >
+                    🗑️ Delete Permanently
                   </button>
                 </div>
               </div>
 
-              {p.content && <p>{p.content}</p>}
+              {p.content && <p style={{ whiteSpace: "pre-wrap" }}>{p.content}</p>}
               {p.images?.map((img) => (
-                <img key={img.id} src={img.image} alt="Post" style={{ maxHeight: 220, objectFit: "cover", borderRadius: 8 }} />
+                <img key={img.id} src={apiUrl(img.image)} alt="Post" style={{ maxHeight: 220, objectFit: "cover", borderRadius: 8 }} />
               ))}
               {p.videos?.map((vid) => (
-                <video key={vid.id} src={vid.video} controls style={{ maxHeight: 220, borderRadius: 8 }} />
+                <video key={vid.id} src={apiUrl(vid.video)} controls style={{ maxHeight: 220, borderRadius: 8 }} />
               ))}
               <div style={{ fontSize: "0.82rem", color: "var(--muted)" }}>
-                ❤️ {p.likes_count} likes · 💬 {p.comments_count} comments
+                ❤️ {p.likes_count} likes · 💬 {p.comments_count} comments · 🔁 {p.reposts_count || 0} reposts
               </div>
             </div>
           ))}

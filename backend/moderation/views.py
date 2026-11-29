@@ -469,7 +469,7 @@ class AdminUserDetailManageView(APIView):
 
     @extend_schema(
         tags=["Administration"],
-        summary="Delete a user account",
+        summary="Delete a user account (optionally keeping or removing their posts)",
         responses={200: OpenApiResponse(description="User deleted")},
     )
     def delete(self, request, user_id):
@@ -478,17 +478,50 @@ class AdminUserDetailManageView(APIView):
         target = get_object_or_404(User, pk=user_id)
         if target.role == User.ROLE_SUPER_ADMIN:
             return Response({"detail": "Cannot delete a Super Admin."}, status=status.HTTP_403_FORBIDDEN)
+
+        raw_remove = request.query_params.get("remove_posts")
+        if raw_remove is None and isinstance(request.data, dict):
+            raw_remove = request.data.get("remove_posts")
+        remove_posts = str(raw_remove).lower() not in ("false", "0", "no")
+
         target_username = target.username
+        posts_count = Post.objects.filter(author=target).count()
+
+        if not remove_posts and posts_count > 0:
+            archive_user, created = User.objects.get_or_create(
+                username="deleted_user",
+                defaults={
+                    "full_name": "Deleted User",
+                    "email": "deleted_user@tzchat.local",
+                    "phone_number": "+255000000000",
+                    "is_active": True,
+                    "is_suspended": False,
+                },
+            )
+            if created:
+                archive_user.set_unusable_password()
+                archive_user.save(update_fields=["password"])
+            Post.objects.filter(author=target).update(author=archive_user)
+
         target.delete()
         record_audit_log(
             actor=request.user,
             action="admin_delete_user",
             target_type="User",
             target_id=user_id,
-            metadata={"username": target_username},
+            metadata={
+                "username": target_username,
+                "remove_posts": remove_posts,
+                "posts_count": posts_count,
+            },
             request=request,
         )
-        return Response({"message": f"User @{target_username} deleted."})
+        msg = (
+            f"User @{target_username} and their posts deleted."
+            if remove_posts
+            else f"User @{target_username} deleted (their {posts_count} post(s) were preserved)."
+        )
+        return Response({"message": msg, "remove_posts": remove_posts})
 
 
 class AdminSuspendUserView(APIView):
@@ -628,6 +661,27 @@ class AdminPostModerateView(APIView):
             request=request,
         )
         return Response({"id": post.id, "is_removed": post.is_removed})
+
+    @extend_schema(
+        tags=["Administration"],
+        summary="Permanently delete a post from the database",
+        responses={200: OpenApiResponse(description="Post permanently deleted")},
+    )
+    def delete(self, request, post_id):
+        if not has_admin_permission(request.user, "can_moderate_posts"):
+            return Response({"detail": "Permission denied."}, status=status.HTTP_403_FORBIDDEN)
+        post = get_object_or_404(Post, pk=post_id)
+        author_username = post.author.username if post.author_id else "unknown"
+        post.delete()
+        record_audit_log(
+            actor=request.user,
+            action="post_permanent_delete",
+            target_type="Post",
+            target_id=post_id,
+            metadata={"author_username": author_username},
+            request=request,
+        )
+        return Response({"message": f"Post #{post_id} permanently deleted."})
 
 
 class AdminGroupListView(APIView):

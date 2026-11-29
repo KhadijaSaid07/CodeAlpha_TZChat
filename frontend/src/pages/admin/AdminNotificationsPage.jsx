@@ -63,8 +63,9 @@ export default function AdminNotificationsPage() {
                 alignItems: "center",
                 padding: 12,
                 borderRadius: 10,
-                background: n.is_read ? "#fff" : "#eff6ff",
+                background: n.is_read ? "var(--card)" : "var(--primary-light)",
                 border: "1px solid var(--border)",
+                color: "var(--text)",
                 gap: 10,
               }}
             >

@@ -32,6 +32,9 @@ export default function AdminUsersPage() {
   const [userDetail, setUserDetail] = useState(null);
   const [suspendTarget, setSuspendTarget] = useState(null);
   const [suspendReason, setSuspendReason] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleteRemovePosts, setDeleteRemovePosts] = useState(true);
+  const [deletingUser, setDeletingUser] = useState(false);
 
   async function loadUsers(pageNum = page) {
     setError("");
@@ -134,15 +137,26 @@ export default function AdminUsersPage() {
     }
   }
 
-  async function handleDeleteUser(target) {
-    const ok = await askConfirm(`Permanently delete @${target.username}?`);
-    if (!ok) return;
+  function handleDeleteUser(target) {
+    setDeleteTarget(target);
+    setDeleteRemovePosts(true);
+  }
+
+  async function confirmDeleteUser() {
+    if (!deleteTarget) return;
+    setDeletingUser(true);
     try {
-      await apiRequest(`/api/admin-api/users/${target.id}/`, { method: "DELETE" });
-      showToast(`Deleted @${target.username}.`);
+      const res = await apiRequest(
+        `/api/admin-api/users/${deleteTarget.id}/?remove_posts=${deleteRemovePosts ? "true" : "false"}`,
+        { method: "DELETE" }
+      );
+      showToast(res?.message || `Deleted @${deleteTarget.username}.`);
+      setDeleteTarget(null);
       loadUsers(page);
     } catch (err) {
       showToast(err.message, "error");
+    } finally {
+      setDeletingUser(false);
     }
   }
 
@@ -206,14 +220,103 @@ export default function AdminUsersPage() {
       )}
 
       {suspendTarget && (
-        <form onSubmit={handleSuspendSubmit} className="card" style={{ background: "#fef2f2", display: "grid", gap: 8 }}>
+        <form onSubmit={handleSuspendSubmit} className="card" style={{ background: "var(--bg)", border: "1px solid var(--danger)", display: "grid", gap: 8 }}>
           <strong>Suspend @{suspendTarget.username} - Reason Required:</strong>
-          <div style={{ display: "flex", gap: 8 }}>
-            <input className="input" placeholder="Enter suspension reason..." value={suspendReason} onChange={(e) => setSuspendReason(e.target.value)} required />
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <input className="input" style={{ flex: "1 1 200px" }} placeholder="Enter suspension reason..." value={suspendReason} onChange={(e) => setSuspendReason(e.target.value)} required />
             <button type="submit" className="btn btn-danger btn-sm">Confirm Suspend</button>
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => setSuspendTarget(null)}>Cancel</button>
           </div>
         </form>
+      )}
+
+      {deleteTarget && (
+        <div className="modal-backdrop" onClick={() => !deletingUser && setDeleteTarget(null)} style={{ zIndex: 130 }}>
+          <div
+            className="card"
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: "min(440px, 94vw)",
+              padding: 20,
+              display: "grid",
+              gap: 14,
+              background: "var(--card)",
+              color: "var(--text)",
+              border: "1px solid var(--border)",
+              boxShadow: "var(--shadow-lg)",
+            }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <h3 style={{ margin: 0 }}>🗑️ Delete User @{deleteTarget.username}</h3>
+              <button type="button" className="btn btn-ghost btn-sm" disabled={deletingUser} onClick={() => setDeleteTarget(null)}>✕</button>
+            </div>
+            <p style={{ margin: 0, fontSize: "0.88rem", color: "var(--muted)" }}>
+              Choose what should happen to posts created by <strong>{deleteTarget.full_name}</strong> (@{deleteTarget.username}):
+            </p>
+            <div style={{ display: "grid", gap: 10 }}>
+              <label
+                style={{
+                  display: "flex",
+                  alignItems: "flex-start",
+                  gap: 10,
+                  padding: "10px 12px",
+                  borderRadius: 10,
+                  border: `1.5px solid ${deleteRemovePosts ? "var(--danger)" : "var(--border)"}`,
+                  background: "var(--bg)",
+                  cursor: "pointer",
+                }}
+              >
+                <input
+                  type="radio"
+                  name="delete_posts_opt"
+                  checked={deleteRemovePosts}
+                  onChange={() => setDeleteRemovePosts(true)}
+                  style={{ marginTop: 3 }}
+                />
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: "0.88rem" }}>Delete user AND remove all their posts</div>
+                  <div style={{ fontSize: "0.78rem", color: "var(--muted)" }}>
+                    Permanently deletes the account along with all posts, photos, and videos they created.
+                  </div>
+                </div>
+              </label>
+              <label
+                style={{
+                  display: "flex",
+                  alignItems: "flex-start",
+                  gap: 10,
+                  padding: "10px 12px",
+                  borderRadius: 10,
+                  border: `1.5px solid ${!deleteRemovePosts ? "var(--primary)" : "var(--border)"}`,
+                  background: "var(--bg)",
+                  cursor: "pointer",
+                }}
+              >
+                <input
+                  type="radio"
+                  name="delete_posts_opt"
+                  checked={!deleteRemovePosts}
+                  onChange={() => setDeleteRemovePosts(false)}
+                  style={{ marginTop: 3 }}
+                />
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: "0.88rem" }}>Delete user, KEEP their posts</div>
+                  <div style={{ fontSize: "0.78rem", color: "var(--muted)" }}>
+                    Deletes the account while preserving their posts under &quot;Deleted User&quot;.
+                  </div>
+                </div>
+              </label>
+            </div>
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+              <button type="button" className="btn btn-outline btn-sm" disabled={deletingUser} onClick={() => setDeleteTarget(null)}>
+                Cancel
+              </button>
+              <button type="button" className="btn btn-danger btn-sm" disabled={deletingUser} onClick={confirmDeleteUser}>
+                {deletingUser ? "Deleting..." : "Confirm Delete"}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {editingUser && (

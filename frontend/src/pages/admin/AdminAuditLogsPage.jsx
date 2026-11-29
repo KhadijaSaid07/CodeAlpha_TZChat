@@ -72,20 +72,27 @@ export default function AdminAuditLogsPage() {
         <p style={{ color: "var(--muted)" }}>No audit log entries match your filter.</p>
       ) : (
         <div style={{ overflowX: "auto", border: "1px solid var(--border)", borderRadius: 12 }}>
-          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.88rem" }}>
+          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.88rem", color: "var(--text)" }}>
             <thead>
-              <tr style={{ textAlign: "left", background: "#f8fafc", borderBottom: "2px solid var(--border)" }}>
-                <th style={{ padding: "10px 12px" }}>Date &amp; Time</th>
-                <th style={{ padding: "10px 12px" }}>Actor</th>
-                <th style={{ padding: "10px 12px" }}>Action</th>
-                <th style={{ padding: "10px 12px" }}>Target</th>
-                <th style={{ padding: "10px 12px" }}>Result</th>
-                <th style={{ padding: "10px 12px" }}>IP Address</th>
+              <tr style={{ textAlign: "left", background: "var(--bg)", color: "var(--muted)", borderBottom: "2px solid var(--border)" }}>
+                <th style={{ padding: "11px 12px", fontSize: "0.78rem", textTransform: "uppercase", letterSpacing: "0.03em" }}>Date &amp; Time</th>
+                <th style={{ padding: "11px 12px", fontSize: "0.78rem", textTransform: "uppercase", letterSpacing: "0.03em" }}>Actor</th>
+                <th style={{ padding: "11px 12px", fontSize: "0.78rem", textTransform: "uppercase", letterSpacing: "0.03em" }}>Action</th>
+                <th style={{ padding: "11px 12px", fontSize: "0.78rem", textTransform: "uppercase", letterSpacing: "0.03em" }}>Target</th>
+                <th style={{ padding: "11px 12px", fontSize: "0.78rem", textTransform: "uppercase", letterSpacing: "0.03em" }}>Result</th>
+                <th style={{ padding: "11px 12px", fontSize: "0.78rem", textTransform: "uppercase", letterSpacing: "0.03em" }}>IP Address</th>
               </tr>
             </thead>
             <tbody>
               {filtered.map((l, idx) => (
-                <tr key={l.id} style={{ borderBottom: "1px solid var(--border)", background: idx % 2 === 0 ? "#fff" : "#f8fafc" }}>
+                <tr
+                  key={l.id}
+                  style={{
+                    borderBottom: "1px solid var(--border)",
+                    background: idx % 2 === 0 ? "transparent" : "rgba(124, 58, 237, 0.04)",
+                    color: "var(--text)",
+                  }}
+                >
                   <td style={{ padding: "10px 12px", whiteSpace: "nowrap", color: "var(--muted)" }}>
                     {new Date(l.created_at).toLocaleString()}
                   </td>
