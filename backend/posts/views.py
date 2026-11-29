@@ -326,6 +326,49 @@ class PostLikesListView(APIView):
         return Response(LikeSerializer(likes, many=True, context={"request": request}).data)
 
 
+class PostRepostView(APIView):
+    """Repost any visible text, image, or video post to the current user's feed."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    @extend_schema(
+        tags=["Posts"],
+        summary="Repost a text, photo, or video post",
+        responses={201: PostSerializer},
+    )
+    def post(self, request, pk):
+        orig = get_object_or_404(
+            Post.objects.select_related("author").prefetch_related("images", "videos"),
+            pk=pk,
+        )
+        if not can_view_post(request.user, orig):
+            return Response({"detail": "You do not have permission to repost this post."}, status=status.HTTP_403_FORBIDDEN)
+
+        note = (request.data.get("note") or "").strip()
+        visibility = request.data.get("visibility") or Post.VISIBILITY_PUBLIC
+        if visibility not in dict(Post.VISIBILITY_CHOICES):
+            visibility = Post.VISIBILITY_PUBLIC
+
+        repost_header = f"🔁 Reposted from @{orig.author.username}"
+        parts = [p for p in [note, repost_header, orig.content] if p]
+        new_post = Post.objects.create(
+            author=request.user,
+            post_type=orig.post_type,
+            content="\n\n".join(parts),
+            visibility=visibility,
+        )
+        for img in orig.images.all():
+            dup_img = PostImage(post=new_post, caption=img.caption)
+            dup_img.image.name = img.image.name
+            dup_img.save()
+        for vid in orig.videos.all():
+            dup_vid = PostVideo(post=new_post, caption=vid.caption)
+            dup_vid.video.name = vid.video.name
+            dup_vid.save()
+
+        return Response(PostSerializer(new_post, context={"request": request}).data, status=status.HTTP_201_CREATED)
+
+
 class ExploreUsersView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 

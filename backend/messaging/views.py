@@ -561,6 +561,108 @@ class MessageReactionToggleView(APIView):
         return Response({"message_id": msg.id, "reactions": viewer_list})
 
 
+class MessageForwardView(APIView):
+    """Forward any text, image, video, audio, or document message to one or more conversations."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    @extend_schema(
+        tags=["Messaging"],
+        summary="Forward a message (including attachments) to one or more chats/groups",
+        responses={201: OpenApiResponse(description="Message forwarded")},
+    )
+    def post(self, request, message_id):
+        orig = get_object_or_404(
+            Message.objects.select_related("conversation").prefetch_related("attachments"),
+            pk=message_id,
+        )
+        if not ConversationMember.objects.filter(conversation_id=orig.conversation_id, user=request.user).exists():
+            return Response({"detail": "You do not have access to this message."}, status=status.HTTP_403_FORBIDDEN)
+        if orig.is_deleted:
+            return Response({"detail": "Deleted messages cannot be forwarded."}, status=status.HTTP_400_BAD_REQUEST)
+
+        target_ids = request.data.get("target_conversation_ids")
+        if not isinstance(target_ids, list) or not target_ids:
+            single = request.data.get("target_conversation_id")
+            target_ids = [single] if single else []
+        if not target_ids:
+            return Response({"detail": "Select at least one conversation to forward to."}, status=status.HTTP_400_BAD_REQUEST)
+
+        # Allow client to pass decrypted text if forwarding an encrypted 1-to-1 message
+        forward_content = request.data.get("content")
+        if forward_content is None:
+            forward_content = "" if orig.is_encrypted else orig.content
+
+        base_meta = dict(orig.metadata or {})
+        base_meta["forwarded"] = True
+
+        created_msgs = []
+        channel_layer = get_channel_layer()
+
+        for cid in target_ids[:10]:
+            try:
+                cid_int = int(cid)
+            except (TypeError, ValueError):
+                continue
+            if not ConversationMember.objects.filter(conversation_id=cid_int, user=request.user).exists():
+                continue
+            target_conv = Conversation.objects.select_related("group").filter(pk=cid_int).first()
+            if not target_conv:
+                continue
+
+            new_msg = Message.objects.create(
+                conversation=target_conv,
+                sender=request.user,
+                message_type=orig.message_type,
+                content=forward_content,
+                metadata=base_meta,
+            )
+            for att in orig.attachments.all():
+                dup = MessageAttachment(
+                    message=new_msg,
+                    file_type=att.file_type,
+                    original_name=att.original_name,
+                    file_size=att.file_size,
+                    mime_type=att.mime_type,
+                )
+                dup.file.name = att.file.name
+                dup.save()
+
+            target_conv.save(update_fields=["updated_at"])
+            serialized = MessageSerializer(new_msg, context={"request": request}).data
+            created_msgs.append(serialized)
+
+            if channel_layer:
+                async_to_sync(channel_layer.group_send)(
+                    f"chat_{target_conv.id}",
+                    {"type": "chat_message_event", "message": serialized},
+                )
+                recipient_ids = list(
+                    ConversationMember.objects.filter(conversation=target_conv)
+                    .exclude(user=request.user)
+                    .values_list("user_id", flat=True)
+                )
+                is_group_conv = target_conv.conversation_type == Conversation.TYPE_GROUP and target_conv.group_id
+                title = target_conv.group.name if is_group_conv else request.user.full_name
+                preview = new_msg.content.strip()[:90] if new_msg.content.strip() else "Forwarded an attachment"
+                notif_payload = {
+                    "event": "new_message",
+                    "title": title,
+                    "body": f"{request.user.full_name}: {preview}" if is_group_conv else preview,
+                    "conversation_id": target_conv.id,
+                    "url": f"/chat/{target_conv.id}",
+                    "created_at": new_msg.created_at.isoformat(),
+                }
+                for uid in recipient_ids:
+                    async_to_sync(channel_layer.group_send)(
+                        f"user_notif_{uid}",
+                        {"type": "notification_event", "payload": notif_payload},
+                    )
+                send_web_push_to_users(recipient_ids, notif_payload)
+
+        return Response({"forwarded_count": len(created_msgs), "messages": created_msgs}, status=status.HTTP_201_CREATED)
+
+
 class MyPublicKeyView(APIView):
     """Publish or retrieve the authenticated user's ECDH P-256 public key."""
 
