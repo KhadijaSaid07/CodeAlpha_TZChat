@@ -23,6 +23,8 @@ export default function PostCard({ post, onDeleted }) {
   const [repostNote, setRepostNote] = useState("");
   const [repostBusy, setRepostBusy] = useState(false);
   const [repostsCount, setRepostsCount] = useState(post.reposts_count || 0);
+  const [repostPerm, setRepostPerm] = useState(post.repost_permission || "default");
+  const [updatingPerm, setUpdatingPerm] = useState(false);
   const [lightboxImg, setLightboxImg] = useState(null);
   const [lightboxVideo, setLightboxVideo] = useState(null);
 
@@ -129,6 +131,22 @@ export default function PostCard({ post, onDeleted }) {
       showToast(err.message, "error");
     } finally {
       setRepostBusy(false);
+    }
+  }
+
+  async function handleRepostPermChange(nextPerm) {
+    setUpdatingPerm(true);
+    try {
+      await apiRequest(`/api/posts/${post.id}/`, {
+        method: "PATCH",
+        body: JSON.stringify({ repost_permission: nextPerm }),
+      });
+      setRepostPerm(nextPerm);
+      showToast("Repost setting updated!");
+    } catch (err) {
+      showToast(err.message, "error");
+    } finally {
+      setUpdatingPerm(false);
     }
   }
 
@@ -347,7 +365,7 @@ export default function PostCard({ post, onDeleted }) {
         </div>
       )}
 
-      <div style={{ display: "flex", gap: 10, borderTop: "1px solid var(--border)", paddingTop: 10 }}>
+      <div style={{ display: "flex", gap: 10, borderTop: "1px solid var(--border)", paddingTop: 10, flexWrap: "wrap", alignItems: "center" }}>
         <button
           type="button"
           className={`post-action-btn like-btn ${liked ? "liked" : ""}`}
@@ -359,9 +377,41 @@ export default function PostCard({ post, onDeleted }) {
         <button type="button" className="post-action-btn" onClick={toggleComments}>
           💬 {commentsCount} Comment{commentsCount === 1 ? "" : "s"}
         </button>
-        <button type="button" className="post-action-btn" onClick={() => setReposting((v) => !v)}>
-          🔁 {repostsCount} Repost{repostsCount === 1 ? "" : "s"}
-        </button>
+        {post.can_repost !== false ? (
+          <button type="button" className="post-action-btn" onClick={() => setReposting((v) => !v)}>
+            🔁 {repostsCount} Repost{repostsCount === 1 ? "" : "s"}
+          </button>
+        ) : (
+          <span
+            className="post-action-btn"
+            style={{ opacity: 0.6, cursor: "not-allowed" }}
+            title="The author has restricted who can repost this post"
+          >
+            🔒 {repostsCount} Repost{repostsCount === 1 ? "" : "s"}
+          </span>
+        )}
+        {isOwner && (
+          <select
+            className="input"
+            value={repostPerm}
+            disabled={updatingPerm}
+            onChange={(e) => handleRepostPermChange(e.target.value)}
+            title="Manage who can repost this post"
+            style={{
+              marginLeft: "auto",
+              width: "auto",
+              padding: "4px 10px",
+              fontSize: "0.78rem",
+              borderRadius: 999,
+            }}
+          >
+            <option value="default">Repost: Default</option>
+            <option value="everyone">Repost: Everyone</option>
+            <option value="followers">Repost: Followers</option>
+            <option value="friends">Repost: Friends</option>
+            <option value="nobody">Repost: Nobody</option>
+          </select>
+        )}
       </div>
 
       {reposting && (

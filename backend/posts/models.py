@@ -29,6 +29,19 @@ class Post(models.Model):
         (VISIBILITY_PRIVATE, "Private"),
     ]
 
+    REPOST_DEFAULT = "default"
+    REPOST_EVERYONE = "everyone"
+    REPOST_FOLLOWERS = "followers"
+    REPOST_FRIENDS = "friends"
+    REPOST_NOBODY = "nobody"
+    REPOST_PERMISSION_CHOICES = [
+        (REPOST_DEFAULT, "Default (Privacy Setting)"),
+        (REPOST_EVERYONE, "Everyone"),
+        (REPOST_FOLLOWERS, "Followers only"),
+        (REPOST_FRIENDS, "Friends only"),
+        (REPOST_NOBODY, "Nobody"),
+    ]
+
     author = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
@@ -38,6 +51,9 @@ class Post(models.Model):
     feeling = models.CharField(max_length=50, blank=True)
     visibility = models.CharField(
         max_length=20, choices=VISIBILITY_CHOICES, default=VISIBILITY_PUBLIC
+    )
+    repost_permission = models.CharField(
+        max_length=20, choices=REPOST_PERMISSION_CHOICES, default=REPOST_DEFAULT
     )
     reposts_count = models.PositiveIntegerField(default=0)
     is_removed = models.BooleanField(default=False)

@@ -13,7 +13,7 @@ from follows.models import Follow, Friendship
 from privacy.models import BlockedUser
 
 from .models import Comment, Like, Post, PostImage, PostVideo
-from .permissions import can_view_post
+from .permissions import can_repost_post, can_view_post
 from .serializers import (
     CommentSerializer,
     LikeSerializer,
@@ -341,8 +341,11 @@ class PostRepostView(APIView):
             Post.objects.select_related("author").prefetch_related("images", "videos"),
             pk=pk,
         )
-        if not can_view_post(request.user, orig):
-            return Response({"detail": "You do not have permission to repost this post."}, status=status.HTTP_403_FORBIDDEN)
+        if not can_repost_post(request.user, orig):
+            return Response(
+                {"detail": "The author has restricted who can repost this post."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
 
         note = (request.data.get("note") or "").strip()
         visibility = request.data.get("visibility") or Post.VISIBILITY_PUBLIC

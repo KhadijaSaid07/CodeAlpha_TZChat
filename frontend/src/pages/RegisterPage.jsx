@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import PasswordInput from "../components/PasswordInput";
 import TZLogo from "../components/TZLogo";
 import { useAuth } from "../context/AuthContext";
@@ -10,6 +10,8 @@ export default function RegisterPage() {
   const { showToast } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
+  const [searchParams] = useSearchParams();
+  const invitedBy = (searchParams.get("ref") || "").trim();
   const nextUrl = location.state?.from || sessionStorage.getItem("tzchat_next") || "";
 
   const [form, setForm] = useState({
@@ -108,9 +110,26 @@ export default function RegisterPage() {
         </div>
 
         <h2 style={{ fontSize: "1.4rem", marginBottom: 4 }}>Create Account</h2>
-        <p style={{ color: "var(--muted)", fontSize: "0.88rem", marginBottom: 18 }}>
+        <p style={{ color: "var(--muted)", fontSize: "0.88rem", marginBottom: 14 }}>
           Join TZChat in seconds. Enter your details below.
         </p>
+
+        {invitedBy && (
+          <div
+            style={{
+              background: "var(--primary-light)",
+              color: "var(--primary)",
+              border: "1px solid var(--border)",
+              borderRadius: 12,
+              padding: "10px 12px",
+              fontSize: "0.86rem",
+              fontWeight: 600,
+              marginBottom: 14,
+            }}
+          >
+            🎉 You were invited by <strong>@{invitedBy}</strong> to join TZChat!
+          </div>
+        )}
 
         {error && <div className="alert alert-error">{error}</div>}
 

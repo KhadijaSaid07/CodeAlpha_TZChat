@@ -8,6 +8,7 @@ class PrivacySetting(models.Model):
 
     VISIBILITY_EVERYONE = "everyone"
     VISIBILITY_FRIENDS = "friends"
+    VISIBILITY_FOLLOWERS = "followers"
     VISIBILITY_CONTACTS = "contacts"
     VISIBILITY_PRIVATE = "private"
     VISIBILITY_NOBODY = "nobody"
@@ -54,6 +55,13 @@ class PrivacySetting(models.Model):
         (VISIBILITY_NOBODY, "Nobody"),
     ]
 
+    REPOST_PERMISSION_CHOICES = [
+        (VISIBILITY_EVERYONE, "Everyone"),
+        (VISIBILITY_FOLLOWERS, "Followers only"),
+        (VISIBILITY_FRIENDS, "Friends only"),
+        (VISIBILITY_NOBODY, "Nobody"),
+    ]
+
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
@@ -79,6 +87,9 @@ class PrivacySetting(models.Model):
     )
     online_status_visibility = models.CharField(
         max_length=20, choices=ONLINE_STATUS_CHOICES, default=VISIBILITY_EVERYONE
+    )
+    repost_permission = models.CharField(
+        max_length=20, choices=REPOST_PERMISSION_CHOICES, default=VISIBILITY_EVERYONE
     )
     updated_at = models.DateTimeField(auto_now=True)
 

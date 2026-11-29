@@ -8,6 +8,7 @@ from accounts.validators import validate_image_file
 from follows.models import Follow, Friendship
 
 from .models import Comment, Like, Post, PostImage, PostVideo
+from .permissions import can_repost_post
 from .validators import validate_video_file
 
 
@@ -88,6 +89,7 @@ class PostSerializer(serializers.ModelSerializer):
     likes_count = serializers.IntegerField(source="likes.count", read_only=True)
     comments_count = serializers.IntegerField(source="comments.count", read_only=True)
     is_liked = serializers.SerializerMethodField()
+    can_repost = serializers.SerializerMethodField()
 
     class Meta:
         model = Post
@@ -97,6 +99,8 @@ class PostSerializer(serializers.ModelSerializer):
             "content",
             "feeling",
             "visibility",
+            "repost_permission",
+            "can_repost",
             "images",
             "videos",
             "likes_count",
@@ -113,6 +117,12 @@ class PostSerializer(serializers.ModelSerializer):
             return False
         return obj.likes.filter(user=request.user).exists()
 
+    def get_can_repost(self, obj):
+        request = self.context.get("request")
+        if not request or not request.user.is_authenticated:
+            return False
+        return can_repost_post(request.user, obj)
+
 
 class PostCreateUpdateSerializer(serializers.ModelSerializer):
     """Create or update a post (supports optional initial image or video)."""
@@ -128,6 +138,7 @@ class PostCreateUpdateSerializer(serializers.ModelSerializer):
             "content",
             "feeling",
             "visibility",
+            "repost_permission",
             "image",
             "image_caption",
             "video",

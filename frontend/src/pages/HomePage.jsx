@@ -17,6 +17,7 @@ export default function HomePage() {
   // Post composer state
   const [content, setContent] = useState("");
   const [visibility, setVisibility] = useState("public");
+  const [repostPermission, setRepostPermission] = useState("default");
   const [imageFile, setImageFile] = useState(null);
   const [imageCaption, setImageCaption] = useState("");
   const [videoFile, setVideoFile] = useState(null);
@@ -51,6 +52,7 @@ export default function HomePage() {
       const formData = new FormData();
       formData.append("content", content);
       formData.append("visibility", visibility);
+      formData.append("repost_permission", repostPermission);
       if (imageFile) {
         formData.append("image", imageFile);
         formData.append("image_caption", imageCaption);
@@ -160,11 +162,25 @@ export default function HomePage() {
                 style={{ width: "auto", padding: "6px 12px", fontSize: "0.84rem", borderRadius: 999 }}
                 value={visibility}
                 onChange={(e) => setVisibility(e.target.value)}
+                title="Who can see this post"
               >
                 <option value="public">Public</option>
                 <option value="friends">Friends</option>
                 <option value="followers">Followers</option>
                 <option value="private">Private (Only Me)</option>
+              </select>
+              <select
+                className="input"
+                style={{ width: "auto", padding: "6px 12px", fontSize: "0.84rem", borderRadius: 999 }}
+                value={repostPermission}
+                onChange={(e) => setRepostPermission(e.target.value)}
+                title="Who can repost this post"
+              >
+                <option value="default">🔁 Repost: Privacy Default</option>
+                <option value="everyone">🔁 Repost: Everyone</option>
+                <option value="followers">🔁 Repost: Followers</option>
+                <option value="friends">🔁 Repost: Friends</option>
+                <option value="nobody">🔒 Repost: Nobody</option>
               </select>
             </div>
 

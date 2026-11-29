@@ -21,6 +21,7 @@ import {
   UserIcon,
   UsersIcon,
 } from "./NavIcons";
+import InviteModal from "./InviteModal";
 import TZLogo from "./TZLogo";
 import UserAvatar from "./UserAvatar";
 
@@ -32,6 +33,7 @@ export default function Layout() {
   const [unreadNotifs, setUnreadNotifs] = useState(0);
   const [unreadMsgs, setUnreadMsgs] = useState(0);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(false);
   const [theme, setTheme] = useState(() => localStorage.getItem("tzchat_theme") || "light");
   const [incomingCall, setIncomingCall] = useState(null);
 
@@ -288,6 +290,17 @@ export default function Layout() {
               <NavLink to="/settings" className="nav-item" onClick={() => setProfileMenuOpen(false)}>
                 <span className="nav-item-label"><SettingsIcon /> Settings</span>
               </NavLink>
+              <button
+                type="button"
+                className="nav-item"
+                style={{ background: "none", border: "none", textAlign: "left", width: "100%" }}
+                onClick={() => {
+                  setProfileMenuOpen(false);
+                  setInviteOpen(true);
+                }}
+              >
+                <span className="nav-item-label">🤝 Invite Friends</span>
+              </button>
               <hr style={{ border: "none", borderTop: "1px solid var(--border)", margin: "4px 0" }} />
               <button
                 type="button"
@@ -348,6 +361,14 @@ export default function Layout() {
           <NavLink to="/settings" className={({ isActive }) => `nav-item ${isActive ? "active" : ""}`}>
             <span className="nav-item-label"><SettingsIcon /> Settings</span>
           </NavLink>
+          <button
+            type="button"
+            className="nav-item"
+            onClick={() => setInviteOpen(true)}
+            style={{ background: "none", border: "none", width: "100%", textAlign: "left" }}
+          >
+            <span className="nav-item-label">🤝 Invite Friends</span>
+          </button>
 
           <div className="sidebar-footer-push">
             <hr style={{ border: "none", borderTop: "1px solid rgba(255,255,255,0.14)", margin: "8px 0 6px" }} />
@@ -498,6 +519,8 @@ export default function Layout() {
           <Outlet />
         </main>
       </div>
+
+      <InviteModal open={inviteOpen} onClose={() => setInviteOpen(false)} />
 
       {/* Native-App Mobile Bottom Navigation */}
       <nav className="bottom-nav">

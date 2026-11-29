@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { apiRequest } from "../api/client";
+import InviteModal from "../components/InviteModal";
 import PasswordInput from "../components/PasswordInput";
 import UserAvatar from "../components/UserAvatar";
+import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import {
   getNotifPrefs,
@@ -13,8 +15,10 @@ import {
 } from "../utils/pushNotifications";
 
 export default function SettingsPage() {
+  const { user } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
+  const [inviteOpen, setInviteOpen] = useState(false);
   const [settings, setSettings] = useState({
     profile_visibility: "everyone",
     profile_picture_visibility: "everyone",
@@ -23,6 +27,7 @@ export default function SettingsPage() {
     messaging_permission: "everyone",
     following_permission: "everyone",
     online_status_visibility: "everyone",
+    repost_permission: "everyone",
   });
   const [blocked, setBlocked] = useState([]);
   const [phoneQuery, setPhoneQuery] = useState("");
@@ -202,6 +207,20 @@ export default function SettingsPage() {
             <option value="everyone">Everyone</option>
             <option value="friends">Friends only</option>
             <option value="nobody">Nobody (Hide my online status)</option>
+          </select>
+        </label>
+
+        <label>
+          <div style={{ fontWeight: 600, marginBottom: 4 }}>Who can repost my posts?</div>
+          <select
+            className="input"
+            value={settings.repost_permission || "everyone"}
+            onChange={(e) => setSettings((p) => ({ ...p, repost_permission: e.target.value }))}
+          >
+            <option value="everyone">Everyone</option>
+            <option value="followers">Followers only</option>
+            <option value="friends">Friends only</option>
+            <option value="nobody">Nobody (Disable reposts)</option>
           </select>
         </label>
 
@@ -442,14 +461,57 @@ export default function SettingsPage() {
                 This user has restricted phone number discovery in their privacy settings.
               </div>
             ) : (
-              <div>
-                No registered account matches this number yet. Invite them:{" "}
-                <code>{`${window.location.origin}${discoveryResult.invite_link || "/register"}`}</code>
+              <div style={{ display: "grid", gap: 8 }}>
+                <div>No registered account matches this number yet.</div>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={() => setInviteOpen(true)}
+                  >
+                    🤝 Invite {phoneQuery} to TZChat
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-sm"
+                    onClick={async () => {
+                      const link = `${window.location.origin}/register${
+                        user?.username ? `?ref=${encodeURIComponent(user.username)}` : ""
+                      }`;
+                      try {
+                        await navigator.clipboard.writeText(link);
+                        showToast("Invite link copied!");
+                      } catch {
+                        showToast("Copy failed.", "error");
+                      }
+                    }}
+                  >
+                    📋 Copy Invite Link
+                  </button>
+                </div>
               </div>
             )}
           </div>
         )}
       </div>
+
+      <div className="card" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
+        <div>
+          <h3 style={{ margin: 0 }}>🤝 Invite Friends to TZChat</h3>
+          <p style={{ fontSize: "0.84rem", color: "var(--muted)", marginTop: 4, marginBottom: 0 }}>
+            Share your personal link via WhatsApp, SMS, Email, or copy it to invite someone to TZChat.
+          </p>
+        </div>
+        <button type="button" className="btn btn-primary btn-sm" onClick={() => setInviteOpen(true)}>
+          🤝 Invite Someone
+        </button>
+      </div>
+
+      <InviteModal
+        open={inviteOpen}
+        onClose={() => setInviteOpen(false)}
+        initialContact={phoneQuery}
+      />
 
       <div className="card">
         <h3 style={{ marginBottom: 10 }}>Blocked Users ({blocked.length})</h3>
