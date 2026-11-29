@@ -81,6 +81,36 @@ class CloudinaryMediaStorage(Storage):
         # Legacy pre-Cloudinary local path fallback
         return f"/media/{name.lstrip('/')}"
 
+    def get_signed_download_url(self, name, attachment=False):
+        """Generate a short-lived signed Cloudinary API download URL.
+
+        Bypasses public /raw/upload/ ACL blocks on PDF/ZIP files and keeps
+        private chat documents accessible only through authenticated backend checks.
+        """
+        if not name:
+            return ""
+        if name.startswith(("http://", "https://")):
+            return name
+        prefix = name[:2]
+        if prefix not in PREFIX_TO_RESOURCE:
+            return ""
+        res_type = PREFIX_TO_RESOURCE[prefix]
+        public_id = name[2:]
+        if res_type == "raw":
+            fmt = ""
+        else:
+            root, ext = os.path.splitext(public_id)
+            fmt = ext.lstrip(".")
+            if fmt:
+                public_id = root
+        return cloudinary.utils.private_download_url(
+            public_id,
+            fmt,
+            resource_type=res_type,
+            type="upload",
+            attachment=attachment,
+        )
+
     def exists(self, name):
         return False
 

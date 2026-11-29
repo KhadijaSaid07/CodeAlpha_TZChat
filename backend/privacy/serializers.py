@@ -17,6 +17,7 @@ class PrivacySettingSerializer(serializers.ModelSerializer):
             "phone_discovery",
             "messaging_permission",
             "following_permission",
+            "online_status_visibility",
             "updated_at",
         )
         read_only_fields = ("updated_at",)

@@ -1,3 +1,5 @@
+import re
+
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
@@ -154,15 +156,31 @@ class PhoneDiscoveryView(APIView):
         responses={200: OpenApiResponse(description="Discovery result or invite link")},
     )
     def get(self, request):
-        raw_phone = request.query_params.get("phone", "")
-        try:
-            phone = normalize_phone_number(raw_phone)
-        except DjangoValidationError as exc:
-            return Response({"detail": exc.messages[0]}, status=status.HTTP_400_BAD_REQUEST)
+        raw_phone = (request.query_params.get("phone") or "").strip()
+        digits = re.sub(r"\D", "", raw_phone)
+        if len(digits) < 7 or len(digits) > 15:
+            return Response(
+                {"detail": "Please enter a valid phone number (7-15 digits)."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
-        target = User.objects.filter(
-            phone_number=phone, is_active=True, is_suspended=False
-        ).first()
+        candidates = {raw_phone, digits, f"+{digits}"}
+        try:
+            normalized = normalize_phone_number(raw_phone)
+            candidates.add(normalized)
+        except DjangoValidationError:
+            pass
+
+        last9 = digits[-9:] if len(digits) >= 9 else digits
+        candidates.add(f"0{last9}")
+        candidates.add(f"+255{last9}")
+        candidates.add(f"255{last9}")
+
+        target = (
+            User.objects.filter(is_active=True, is_suspended=False)
+            .filter(Q(phone_number__in=candidates) | Q(phone_number__endswith=last9))
+            .first()
+        )
         if not target:
             return Response(
                 {
@@ -175,19 +193,11 @@ class PhoneDiscoveryView(APIView):
             return Response({"registered": True, "user": DiscoveredUserSerializer(target, context={"request": request}).data})
 
         if is_blocked_between(request.user, target):
-            return Response({"registered": False})
+            return Response({"registered": False, "restricted": True})
 
         privacy, _ = PrivacySetting.objects.get_or_create(user=target)
-        allowed = False
-        if privacy.phone_discovery == PrivacySetting.VISIBILITY_EVERYONE:
-            allowed = True
-        elif privacy.phone_discovery == PrivacySetting.VISIBILITY_CONTACTS:
-            allowed = SyncedContact.objects.filter(
-                owner=target, phone_number=request.user.phone_number
-            ).exists()
-
-        if not allowed:
-            return Response({"registered": False})
+        if privacy.phone_discovery == PrivacySetting.VISIBILITY_NOBODY:
+            return Response({"registered": False, "restricted": True})
 
         return Response(
             {

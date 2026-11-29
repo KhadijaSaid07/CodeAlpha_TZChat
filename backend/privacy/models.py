@@ -48,6 +48,12 @@ class PrivacySetting(models.Model):
         ("approval_required", "Approval required"),
     ]
 
+    ONLINE_STATUS_CHOICES = [
+        (VISIBILITY_EVERYONE, "Everyone"),
+        (VISIBILITY_FRIENDS, "Friends only"),
+        (VISIBILITY_NOBODY, "Nobody"),
+    ]
+
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
@@ -70,6 +76,9 @@ class PrivacySetting(models.Model):
     )
     following_permission = models.CharField(
         max_length=20, choices=FOLLOW_PERMISSION_CHOICES, default=VISIBILITY_EVERYONE
+    )
+    online_status_visibility = models.CharField(
+        max_length=20, choices=ONLINE_STATUS_CHOICES, default=VISIBILITY_EVERYONE
     )
     updated_at = models.DateTimeField(auto_now=True)
 
