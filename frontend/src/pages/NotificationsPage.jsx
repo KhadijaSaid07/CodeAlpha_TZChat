@@ -285,12 +285,12 @@ export default function NotificationsPage() {
                   gap: 12,
                   padding: "12px 14px",
                   borderRadius: 16,
-                  background: n.is_read ? "#ffffff" : "linear-gradient(90deg, #f5f3ff 0%, #ffffff 100%)",
+                  background: n.is_read ? "var(--card)" : "var(--primary-light)",
                   border: checked
                     ? "1.5px solid var(--primary)"
                     : n.is_read
                     ? "1px solid var(--border)"
-                    : "1px solid #d8b4fe",
+                    : "1px solid var(--primary)",
                   boxShadow: n.is_read ? "0 2px 8px rgba(15, 23, 42, 0.03)" : "0 4px 14px rgba(124, 58, 237, 0.08)",
                   cursor: "pointer",
                   transition: "transform 0.14s ease, box-shadow 0.14s ease",

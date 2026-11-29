@@ -131,6 +131,11 @@ export default function ChatPage() {
   const [showCameraModal, setShowCameraModal] = useState(false);
   const [showWallpaperModal, setShowWallpaperModal] = useState(false);
   const [wallpaper, setWallpaper] = useState(() => loadChatWallpaper(id));
+  const [forwardMsg, setForwardMsg] = useState(null);
+  const [forwardConvs, setForwardConvs] = useState([]);
+  const [forwardSelectedIds, setForwardSelectedIds] = useState([]);
+  const [forwarding, setForwarding] = useState(false);
+  const [forwardNotice, setForwardNotice] = useState("");
   const [isOffline, setIsOffline] = useState(
     typeof navigator !== "undefined" ? !navigator.onLine : false
   );
@@ -825,6 +830,60 @@ export default function ChatPage() {
     }
   }
 
+  async function openForwardModal(msg) {
+    setForwardMsg(msg);
+    setForwardSelectedIds([]);
+    setForwardNotice("");
+    try {
+      const list = await apiRequest("/api/messaging/conversations/");
+      setForwardConvs(Array.isArray(list) ? list : []);
+    } catch {
+      setForwardConvs([]);
+    }
+  }
+
+  async function handleConfirmForward() {
+    if (!forwardMsg || forwardSelectedIds.length === 0) return;
+    setForwarding(true);
+    try {
+      const plainText = isEncryptedEnvelope(forwardMsg.content)
+        ? decryptedMap[forwardMsg.id] || ""
+        : forwardMsg.content || "";
+      await apiRequest(`/api/messaging/messages/${forwardMsg.id}/forward/`, {
+        method: "POST",
+        body: JSON.stringify({
+          target_conversation_ids: forwardSelectedIds,
+          content: plainText,
+        }),
+      });
+      setForwardMsg(null);
+      setForwardSelectedIds([]);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setForwarding(false);
+    }
+  }
+
+  async function handleExternalShare(msg) {
+    const plainText = isEncryptedEnvelope(msg.content)
+      ? decryptedMap[msg.id] || ""
+      : msg.content || "";
+    const firstAtt = msg.attachments?.[0];
+    const shareUrl = firstAtt ? getAuthAttachmentUrl(firstAtt, false) : window.location.href;
+    const shareText = plainText || firstAtt?.original_name || "Shared from TZChat";
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: "Shared from TZChat", text: shareText, url: shareUrl });
+      } else if (navigator.clipboard) {
+        await navigator.clipboard.writeText(plainText ? `${plainText}\n${shareUrl}` : shareUrl);
+        setForwardNotice("Copied to clipboard!");
+      }
+    } catch {
+      // User cancelled share sheet
+    }
+  }
+
   async function handleDeleteMessage(msgId) {
     try {
       await apiRequest(`/api/messaging/messages/${msgId}/`, { method: "DELETE" });
@@ -1208,11 +1267,12 @@ export default function ChatPage() {
                         style={{
                           padding: "4px 12px",
                           borderRadius: 999,
-                          background: "#e7e5f7",
-                          color: "#3f3870",
+                          background: "var(--card)",
+                          color: "var(--text)",
+                          border: "1px solid var(--border)",
                           fontSize: "0.74rem",
                           fontWeight: 700,
-                          boxShadow: "0 1px 4px rgba(20, 18, 48, 0.08)",
+                          boxShadow: "0 1px 4px rgba(20, 18, 48, 0.12)",
                         }}
                       >
                         {formatChatDateLabel(m.created_at)}
@@ -1245,14 +1305,14 @@ export default function ChatPage() {
                   )}
                   <div
                     style={{
-                      background: isMe ? "var(--brand-gradient)" : "#ffffff",
+                      background: isMe ? "var(--brand-gradient)" : "var(--card)",
                       color: isMe ? "#fff" : "var(--text)",
                       padding: "10px 14px",
                       borderRadius: isMe ? "18px 18px 4px 18px" : "18px 18px 18px 4px",
                       border: isMe ? "none" : "1px solid var(--border)",
                       boxShadow: isMe
                         ? "0 4px 14px rgba(79, 70, 229, 0.2)"
-                        : "0 2px 6px rgba(20, 19, 42, 0.05)",
+                        : "0 2px 6px rgba(20, 19, 42, 0.08)",
                       overflowWrap: "anywhere",
                       wordBreak: "break-word",
                       minWidth: 130,
@@ -1265,9 +1325,18 @@ export default function ChatPage() {
                         fontSize: "0.73rem",
                         fontWeight: 700,
                         color: isMe ? "rgba(255,255,255,0.85)" : senderAccent,
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: 8,
                       }}
                     >
-                      {isMe ? "You" : m.sender?.full_name || `@${m.sender?.username || m.sender_username}`}
+                      <span>{isMe ? "You" : m.sender?.full_name || `@${m.sender?.username || m.sender_username}`}</span>
+                      {m.metadata?.forwarded && (
+                        <span style={{ fontSize: "0.68rem", opacity: 0.78, fontStyle: "italic" }}>
+                          ↪ Forwarded
+                        </span>
+                      )}
                     </div>
 
                     {m.reply_to && (
@@ -1276,7 +1345,7 @@ export default function ChatPage() {
                           fontSize: "0.76rem",
                           padding: "6px 9px",
                           borderRadius: 9,
-                          background: isMe ? "rgba(255,255,255,0.18)" : "#f4f3fb",
+                          background: isMe ? "rgba(255,255,255,0.18)" : "var(--bg)",
                           borderLeft: `3px solid ${isMe ? "#fff" : senderAccent}`,
                         }}
                       >
@@ -1869,6 +1938,15 @@ export default function ChatPage() {
                         >
                           Reply
                         </button>
+                        {!m.is_deleted && typeof m.id === "number" && (
+                          <button
+                            type="button"
+                            onClick={() => openForwardModal(m)}
+                            style={{ background: "none", border: "none", color: "inherit", fontSize: "0.7rem", fontWeight: 600 }}
+                          >
+                            Forward
+                          </button>
+                        )}
                         {isMe && !m.is_deleted && !m._pending && !m._failed && m.content && (
                           <button
                             type="button"
@@ -2255,6 +2333,92 @@ export default function ChatPage() {
             </form>
           )}
         </>
+      )}
+
+      {/* Forward / Share Message Modal */}
+      {forwardMsg && (
+        <div className="modal-backdrop" onClick={() => setForwardMsg(null)}>
+          <div
+            className="modal-card"
+            onClick={(e) => e.stopPropagation()}
+            style={{ maxWidth: 420, padding: 16, display: "grid", gap: 12 }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <strong style={{ fontSize: "1rem" }}>↪ Forward or Share Message</strong>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setForwardMsg(null)}>
+                ✕
+              </button>
+            </div>
+
+            {forwardNotice && <div className="alert alert-success">{forwardNotice}</div>}
+
+            <button
+              type="button"
+              className="btn btn-outline btn-sm"
+              style={{ borderRadius: 999 }}
+              onClick={() => handleExternalShare(forwardMsg)}
+            >
+              🔗 Share Externally / Copy
+            </button>
+
+            <div style={{ fontSize: "0.82rem", color: "var(--muted)", fontWeight: 600 }}>
+              Select chats or groups to forward to:
+            </div>
+
+            <div style={{ display: "grid", gap: 6, maxHeight: 230, overflowY: "auto" }}>
+              {forwardConvs.map((c) => {
+                const title =
+                  c.conversation_type === "group"
+                    ? c.group_name || "Group Chat"
+                    : c.participants?.find((p) => p.id !== user?.id)?.full_name || "Direct Chat";
+                const checked = forwardSelectedIds.includes(c.id);
+                return (
+                  <label
+                    key={c.id}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: 10,
+                      padding: "8px 10px",
+                      borderRadius: 10,
+                      border: checked ? "1.5px solid var(--primary)" : "1px solid var(--border)",
+                      background: checked ? "var(--primary-light)" : "var(--bg)",
+                      cursor: "pointer",
+                    }}
+                  >
+                    <span style={{ fontWeight: 600, fontSize: "0.88rem" }}>
+                      {c.conversation_type === "group" ? "👥 " : "💬 "}
+                      {title}
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() =>
+                        setForwardSelectedIds((prev) =>
+                          prev.includes(c.id) ? prev.filter((x) => x !== c.id) : [...prev, c.id]
+                        )
+                      }
+                      style={{ width: 17, height: 17, accentColor: "var(--primary)" }}
+                    />
+                  </label>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={forwarding || forwardSelectedIds.length === 0}
+              onClick={handleConfirmForward}
+              style={{ borderRadius: 999 }}
+            >
+              {forwarding
+                ? "Forwarding..."
+                : `Forward to ${forwardSelectedIds.length || ""} Chat${forwardSelectedIds.length === 1 ? "" : "s"}`}
+            </button>
+          </div>
+        </div>
       )}
 
       {/* Chat Background / Wallpaper Picker Modal */}

@@ -19,6 +19,9 @@ export default function PostCard({ post, onDeleted }) {
   const [commentsCount, setCommentsCount] = useState(post.comments_count || 0);
   const [reporting, setReporting] = useState(false);
   const [reportReason, setReportReason] = useState("Inappropriate content");
+  const [reposting, setReposting] = useState(false);
+  const [repostNote, setRepostNote] = useState("");
+  const [repostBusy, setRepostBusy] = useState(false);
   const [lightboxImg, setLightboxImg] = useState(null);
   const [lightboxVideo, setLightboxVideo] = useState(null);
 
@@ -106,6 +109,24 @@ export default function PostCard({ post, onDeleted }) {
       if (onDeleted) onDeleted(post.id);
     } catch (err) {
       showToast(err.message, "error");
+    }
+  }
+
+  async function handleRepost(e) {
+    e.preventDefault();
+    setRepostBusy(true);
+    try {
+      await apiRequest(`/api/posts/${post.id}/repost/`, {
+        method: "POST",
+        body: JSON.stringify({ note: repostNote.trim(), visibility: "public" }),
+      });
+      setReposting(false);
+      setRepostNote("");
+      showToast("Reposted to your feed!");
+    } catch (err) {
+      showToast(err.message, "error");
+    } finally {
+      setRepostBusy(false);
     }
   }
 
@@ -336,7 +357,28 @@ export default function PostCard({ post, onDeleted }) {
         <button type="button" className="post-action-btn" onClick={toggleComments}>
           💬 {commentsCount} Comment{commentsCount === 1 ? "" : "s"}
         </button>
+        <button type="button" className="post-action-btn" onClick={() => setReposting((v) => !v)}>
+          🔁 Repost
+        </button>
       </div>
+
+      {reposting && (
+        <form onSubmit={handleRepost} style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
+          <input
+            className="input"
+            placeholder="Add a comment to your repost (optional)..."
+            value={repostNote}
+            onChange={(e) => setRepostNote(e.target.value)}
+            style={{ flex: "1 1 180px" }}
+          />
+          <button type="submit" className="btn btn-primary btn-sm" disabled={repostBusy}>
+            {repostBusy ? "Reposting..." : "Repost Now"}
+          </button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setReposting(false)}>
+            Cancel
+          </button>
+        </form>
+      )}
 
       {showComments && (
         <div style={{ marginTop: 12, paddingTop: 10, borderTop: "1px solid var(--border)" }}>

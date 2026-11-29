@@ -453,8 +453,9 @@ export default function Layout() {
                 justifyContent: "space-between",
                 flexWrap: "wrap",
                 gap: 10,
-                background: "linear-gradient(90deg, #f5f3ff 0%, #fdf2f8 100%)",
-                border: "1px solid #e9d5ff",
+                background: "var(--card)",
+                border: "1.5px solid var(--border)",
+                color: "var(--text)",
               }}
             >
               <span style={{ fontSize: "0.86rem", fontWeight: 600, color: "var(--text)" }}>
