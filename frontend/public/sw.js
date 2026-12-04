@@ -1,5 +1,5 @@
 // TZChat Service Worker: Offline App Shell Caching + Real OS Push Notifications
-const CACHE_NAME = "tzchat-shell-v3";
+const CACHE_NAME = "tzchat-shell-v5";
 const APP_SHELL = ["/", "/index.html", "/manifest.json", "/tz-icon.svg", "/tz-icon-192.png", "/tz-badge-96.png"];
 
 self.addEventListener("install", (event) => {

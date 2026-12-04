@@ -1,11 +1,7 @@
-import { useId } from "react";
-
 /**
- * Signature TZChat layered chat-bubble emblem with luminous gradient and live signal accent.
+ * Simple, clean TZChat chat-bubble logo in Royal Blue & Navy.
  */
 export default function TZLogo({ size = 36, showText = false, subtitle = "", lightText = false }) {
-  const uid = useId().replace(/:/g, "");
-
   return (
     <span className="tz-logo-wrap">
       <svg
@@ -16,48 +12,27 @@ export default function TZLogo({ size = 36, showText = false, subtitle = "", lig
         style={{
           display: "block",
           flexShrink: 0,
-          borderRadius: Math.round(size * 0.27),
-          boxShadow: "0 4px 14px rgba(109, 40, 217, 0.35)",
+          borderRadius: Math.round(size * 0.25),
         }}
       >
-        <defs>
-          <linearGradient id={`bg-${uid}`} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#1e1b4b" />
-            <stop offset="45%" stopColor="#6d28d9" />
-            <stop offset="100%" stopColor="#ec4899" />
-          </linearGradient>
-          <radialGradient id={`glow-${uid}`} cx="0.22" cy="0.18" r="0.72">
-            <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.52" />
-            <stop offset="60%" stopColor="#38bdf8" stopOpacity="0" />
-          </radialGradient>
-          <linearGradient id={`txt-${uid}`} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#4338ca" />
-            <stop offset="55%" stopColor="#7c3aed" />
-            <stop offset="100%" stopColor="#db2777" />
-          </linearGradient>
-          <linearGradient id={`dot-${uid}`} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#34d399" />
-            <stop offset="100%" stopColor="#06b6d4" />
-          </linearGradient>
-        </defs>
-        <rect x="2" y="2" width="124" height="124" rx="34" fill={`url(#bg-${uid})`} />
-        <rect x="2" y="2" width="124" height="124" rx="34" fill={`url(#glow-${uid})`} />
-        <rect x="4" y="4" width="120" height="120" rx="32" fill="none" stroke="rgba(255,255,255,0.26)" strokeWidth="2.5" />
+        <rect width="128" height="128" rx="30" fill="#1d4ed8" />
         <path
-          d="M52 24h42c10 0 18 8 18 18v22c0 10-8 18-18 18h-4l7 11c1 1.5-0.4 3.4-2.1 2.7L78 88H52c-10 0-18-8-18-18V42c0-10 8-18 18-18z"
-          fill="rgba(255,255,255,0.2)"
-          stroke="rgba(255,255,255,0.32)"
-          strokeWidth="1.5"
-        />
-        <path
-          d="M32 34h52c11 0 20 9 20 20v20c0 11-9 20-20 20H46l-18 11c-2.2 1.3-4.8-0.7-4.1-3.1l4.4-13.5C21.8 84.6 18 79.7 18 74V54c0-11 9-20 20-20z"
+          d="M28 32h68c10 0 18 8 18 18v24c0 10-8 18-18 18H50l-18 12c-2 1.2-4.4-0.5-3.8-2.8l4-13.2C24.5 85 20 80 20 74V50c0-10 8-18 18-18z"
           fill="#ffffff"
         />
-        <path
-          d="M32 50h26v7.5H49V78h-8.5V57.5H32V50zm30 0h26v6.8L72.8 70.6H88V78H61v-6.8L76.3 57.4H62V50z"
-          fill={`url(#txt-${uid})`}
-        />
-        <circle cx="99" cy="36" r="10" fill={`url(#dot-${uid})`} stroke="#ffffff" strokeWidth="3" />
+        <text
+          x="65"
+          y="75"
+          textAnchor="middle"
+          fill="#1e3a8a"
+          fontFamily="system-ui, -apple-system, sans-serif"
+          fontSize="42"
+          fontWeight="800"
+          letterSpacing="-1"
+        >
+          TZ
+        </text>
+        <circle cx="102" cy="30" r="10" fill="#38bdf8" stroke="#1d4ed8" strokeWidth="4" />
       </svg>
 
       {showText && (
@@ -65,12 +40,12 @@ export default function TZLogo({ size = 36, showText = false, subtitle = "", lig
           <span
             style={{
               fontWeight: 800,
-              fontSize: size >= 40 ? "1.35rem" : "1.15rem",
-              letterSpacing: "-0.03em",
+              fontSize: size >= 40 ? "1.32rem" : "1.12rem",
+              letterSpacing: "-0.02em",
               color: lightText ? "#ffffff" : "var(--text)",
             }}
           >
-            TZ<span style={{ color: lightText ? "#f0abfc" : "var(--primary)" }}>Chat</span>
+            TZ<span style={{ color: lightText ? "#60a5fa" : "var(--primary)" }}>Chat</span>
           </span>
           {subtitle && (
             <span

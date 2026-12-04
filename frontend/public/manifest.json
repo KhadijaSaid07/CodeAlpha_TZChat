@@ -4,8 +4,8 @@
   "description": "Fast, secure real-time messaging and social networking.",
   "start_url": "/home",
   "display": "standalone",
-  "background_color": "#171236",
-  "theme_color": "#4f46e5",
+  "background_color": "#0f172a",
+  "theme_color": "#1d4ed8",
   "icons": [
     {
       "src": "/tz-icon-192.png",

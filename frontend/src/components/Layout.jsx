@@ -353,7 +353,7 @@ export default function Layout() {
               >
                 <span className="nav-item-label">🤝 Invite Friends</span>
               </button>
-              {!isStandalone && (
+              {!isStandalone && installPrompt && (
                 <button
                   type="button"
                   className="nav-item"
@@ -434,7 +434,7 @@ export default function Layout() {
           >
             <span className="nav-item-label">🤝 Invite Friends</span>
           </button>
-          {!isStandalone && (
+          {!isStandalone && installPrompt && (
             <button
               type="button"
               className="nav-item"
@@ -510,10 +510,10 @@ export default function Layout() {
                 justifyContent: "space-between",
                 flexWrap: "wrap",
                 gap: 10,
-                background: "linear-gradient(90deg, #1b153d 0%, #3b1d7a 100%)",
+                background: "#0f172a",
                 color: "#fff",
-                border: "1.5px solid #a855f7",
-                boxShadow: "0 10px 28px rgba(79, 70, 229, 0.28)",
+                border: "1.5px solid #3b82f6",
+                boxShadow: "0 8px 24px rgba(0, 0, 0, 0.25)",
               }}
             >
               <div>

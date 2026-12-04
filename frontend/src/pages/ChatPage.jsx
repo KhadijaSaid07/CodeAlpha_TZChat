@@ -2223,7 +2223,7 @@ export default function ChatPage() {
                       docInputRef.current?.click();
                     }}
                   >
-                    <span className="chat-attach-icon" style={{ background: "linear-gradient(135deg,#6366f1,#4f46e5)" }}>
+                    <span className="chat-attach-icon" style={{ background: "#0f766e" }}>
                       📄
                     </span>
                     <span>Document</span>
@@ -2236,7 +2236,7 @@ export default function ChatPage() {
                       mediaInputRef.current?.click();
                     }}
                   >
-                    <span className="chat-attach-icon" style={{ background: "linear-gradient(135deg,#2563eb,#06b6d4)" }}>
+                    <span className="chat-attach-icon" style={{ background: "#0284c7" }}>
                       🖼️
                     </span>
                     <span>Photos &amp; Videos</span>
@@ -2249,7 +2249,7 @@ export default function ChatPage() {
                       setShowCameraModal(true);
                     }}
                   >
-                    <span className="chat-attach-icon" style={{ background: "linear-gradient(135deg,#ec4899,#e11d48)" }}>
+                    <span className="chat-attach-icon" style={{ background: "#dc2626" }}>
                       📷
                     </span>
                     <span>Camera</span>
@@ -2262,7 +2262,7 @@ export default function ChatPage() {
                       audioInputRef.current?.click();
                     }}
                   >
-                    <span className="chat-attach-icon" style={{ background: "linear-gradient(135deg,#f59e0b,#ea580c)" }}>
+                    <span className="chat-attach-icon" style={{ background: "#d97706" }}>
                       🎧
                     </span>
                     <span>Audio</span>
@@ -2276,7 +2276,7 @@ export default function ChatPage() {
                       setShowExtras(true);
                     }}
                   >
-                    <span className="chat-attach-icon" style={{ background: "linear-gradient(135deg,#0d9488,#14b8a6)" }}>
+                    <span className="chat-attach-icon" style={{ background: "#059669" }}>
                       👤
                     </span>
                     <span>Contact</span>
@@ -2290,7 +2290,7 @@ export default function ChatPage() {
                       setShowExtras(true);
                     }}
                   >
-                    <span className="chat-attach-icon" style={{ background: "linear-gradient(135deg,#9333ea,#ec4899)" }}>
+                    <span className="chat-attach-icon" style={{ background: "#475569" }}>
                       🎞️
                     </span>
                     <span>GIFs &amp; Stickers</span>
