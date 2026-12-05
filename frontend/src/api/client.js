@@ -82,6 +82,9 @@ async function refreshAccessToken() {
       });
       if (!res.ok) {
         clearAuthTokens();
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new Event("tzchat:auth-expired"));
+        }
         return null;
       }
       const data = await res.json();
@@ -99,6 +102,9 @@ async function refreshAccessToken() {
 }
 
 export async function apiRequest(path, options = {}, retry = true) {
+  if (!accessToken && typeof window !== "undefined") {
+    accessToken = localStorage.getItem(ACCESS_KEY) || null;
+  }
   const headers = new Headers(options.headers || {});
   if (accessToken) {
     headers.set("Authorization", `Bearer ${accessToken}`);
