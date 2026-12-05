@@ -83,6 +83,13 @@ export function AuthProvider({ children }) {
       }
     }
     restoreSession();
+
+    const handleExpired = () => {
+      clearAuthTokens();
+      setUser(null);
+    };
+    window.addEventListener("tzchat:auth-expired", handleExpired);
+    return () => window.removeEventListener("tzchat:auth-expired", handleExpired);
   }, []);
 
   async function login(identifier, password) {
@@ -101,6 +108,35 @@ export function AuthProvider({ children }) {
       method: "POST",
       body: JSON.stringify(payload),
     });
+  }
+
+  async function verifyOtp(email, otp) {
+    const data = await apiRequest("/api/auth/verify-otp/", {
+      method: "POST",
+      body: JSON.stringify({ email, otp }),
+    });
+    if (data.access) setAccessToken(data.access);
+    if (data.refresh) setRefreshToken(data.refresh);
+    if (data.user) setUser(data.user);
+    return data.user;
+  }
+
+  async function resendOtp(email) {
+    return await apiRequest("/api/auth/resend-otp/", {
+      method: "POST",
+      body: JSON.stringify({ email }),
+    });
+  }
+
+  async function loginWithGoogle(credential) {
+    const data = await apiRequest("/api/auth/google/", {
+      method: "POST",
+      body: JSON.stringify({ credential }),
+    });
+    setAccessToken(data.access);
+    if (data.refresh) setRefreshToken(data.refresh);
+    setUser(data.user);
+    return data.user;
   }
 
   async function logout() {
@@ -126,6 +162,9 @@ export function AuthProvider({ children }) {
         loading,
         login,
         register,
+        verifyOtp,
+        resendOtp,
+        loginWithGoogle,
         logout,
         refreshUser,
         avatarVersion,
