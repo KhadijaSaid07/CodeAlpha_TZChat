@@ -138,6 +138,7 @@ AUTH_USER_MODEL = "accounts.User"
 
 # Email Configuration (auto-switches to Resend, Google Apps Script, Brevo HTTPS API, or SMTP)
 RESEND_API_KEY = os.getenv("RESEND_API_KEY", "").strip()
+RESEND_FROM_EMAIL = os.getenv("RESEND_FROM_EMAIL", "").strip()
 GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "").strip()
 GMAIL_SCRIPT_URL = os.getenv("GMAIL_SCRIPT_URL", "").strip()
 GMAIL_SCRIPT_SECRET = os.getenv("GMAIL_SCRIPT_SECRET", "").strip()

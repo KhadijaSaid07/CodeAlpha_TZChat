@@ -13,6 +13,29 @@ class ResendAPIEmailBackend(BaseEmailBackend):
     """Send real emails via Resend HTTPS API (https://api.resend.com/emails)."""
 
     API_URL = "https://api.resend.com/emails"
+    PUBLIC_UNVERIFIABLE_DOMAINS = (
+        "@gmail.com",
+        "@yahoo.com",
+        "@hotmail.com",
+        "@outlook.com",
+        "@live.com",
+        "@icloud.com",
+        ".local",
+    )
+
+    def _post_resend(self, api_key, payload):
+        req = urllib.request.Request(
+            self.API_URL,
+            data=json.dumps(payload).encode("utf-8"),
+            headers={
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": "application/json",
+                "User-Agent": "TZChat-Backend/1.0",
+            },
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=12) as resp:
+            return 200 <= resp.status < 300
 
     def send_messages(self, email_messages):
         api_key = getattr(settings, "RESEND_API_KEY", "").strip()
@@ -20,20 +43,23 @@ class ResendAPIEmailBackend(BaseEmailBackend):
             logger.warning("RESEND_API_KEY is not set; skipping email delivery.")
             return 0
 
-        sender_email = getattr(settings, "DEFAULT_FROM_EMAIL", "").strip()
+        resend_from = getattr(settings, "RESEND_FROM_EMAIL", "").strip()
+        default_from = getattr(settings, "DEFAULT_FROM_EMAIL", "").strip()
         sender_name = getattr(settings, "DEFAULT_FROM_NAME", "TZChat").strip() or "TZChat"
-        if not sender_email or sender_email.endswith(".local"):
+
+        sender_email = resend_from or default_from
+        if not sender_email or any(sender_email.lower().endswith(d) for d in self.PUBLIC_UNVERIFIABLE_DOMAINS):
             sender_email = "onboarding@resend.dev"
-        from_header = f"{sender_name} <{sender_email}>"
+
         sent_count = 0
 
         for msg in email_messages:
             if not msg.to:
                 continue
             payload = {
-                "from": from_header,
+                "from": f"{sender_name} <{sender_email}>",
                 "to": list(msg.to),
-                "subject": msg.subject or "TZChat Verification",
+                "subject": msg.subject or "TZChat Verification Code",
                 "text": msg.body or "",
             }
             if getattr(msg, "alternatives", None):
@@ -42,23 +68,21 @@ class ResendAPIEmailBackend(BaseEmailBackend):
                         payload["html"] = content
                         break
 
-            req = urllib.request.Request(
-                self.API_URL,
-                data=json.dumps(payload).encode("utf-8"),
-                headers={
-                    "Authorization": f"Bearer {api_key}",
-                    "Content-Type": "application/json",
-                    "User-Agent": "TZChat-Backend/1.0",
-                },
-                method="POST",
-            )
             try:
-                with urllib.request.urlopen(req, timeout=12) as resp:
-                    if 200 <= resp.status < 300:
-                        sent_count += 1
+                if self._post_resend(api_key, payload):
+                    sent_count += 1
             except urllib.error.HTTPError as exc:
                 err_body = exc.read().decode("utf-8", errors="ignore")
                 logger.error("Resend API HTTP %s: %s", exc.code, err_body)
+                # Automatic fallback to onboarding@resend.dev if custom domain is not verified yet
+                if exc.code in (400, 403) and sender_email != "onboarding@resend.dev":
+                    try:
+                        payload["from"] = f"{sender_name} <onboarding@resend.dev>"
+                        if self._post_resend(api_key, payload):
+                            sent_count += 1
+                            continue
+                    except Exception as retry_exc:
+                        logger.error("Resend fallback send failed: %s", retry_exc)
                 if not self.fail_silently:
                     raise
             except Exception as exc:
