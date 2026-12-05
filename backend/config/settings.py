@@ -136,7 +136,9 @@ if os.getenv("CLOUDINARY_URL"):
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 AUTH_USER_MODEL = "accounts.User"
 
-# Email Configuration (auto-switches to Google Apps Script, Brevo HTTPS API, or SMTP when env vars are set)
+# Email Configuration (auto-switches to Resend, Google Apps Script, Brevo HTTPS API, or SMTP)
+RESEND_API_KEY = os.getenv("RESEND_API_KEY", "").strip()
+GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "").strip()
 GMAIL_SCRIPT_URL = os.getenv("GMAIL_SCRIPT_URL", "").strip()
 GMAIL_SCRIPT_SECRET = os.getenv("GMAIL_SCRIPT_SECRET", "").strip()
 BREVO_API_KEY = os.getenv("BREVO_API_KEY", "").strip()
@@ -150,6 +152,8 @@ EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "").strip()
 
 if os.getenv("EMAIL_BACKEND"):
     EMAIL_BACKEND = os.getenv("EMAIL_BACKEND")
+elif RESEND_API_KEY:
+    EMAIL_BACKEND = "config.email_backend.ResendAPIEmailBackend"
 elif GMAIL_SCRIPT_URL:
     EMAIL_BACKEND = "config.email_backend.GoogleAppsScriptEmailBackend"
 elif BREVO_API_KEY:
