@@ -8,6 +8,7 @@ import urllib.request
 
 from django.conf import settings
 from django.core.cache import cache
+from django.core.files.base import ContentFile
 from django.contrib.auth.tokens import default_token_generator
 from django.core.mail import send_mail
 from django.utils.encoding import force_bytes, force_str
@@ -69,8 +70,8 @@ def _otp_cooldown_key(email: str) -> str:
     return f"tzchat_email_otp_cd:{email.strip().lower()}"
 
 
-def _issue_verification_otp(user: User) -> str:
-    """Generate a 6-digit OTP and email ONLY the verification code (no welcome email)."""
+def _issue_verification_otp(user: User):
+    """Generate a 6-digit one-time activation OTP and email ONLY the verification code (no welcome email)."""
     code = f"{secrets.randbelow(900000) + 100000}"
     cache.set(
         _otp_cache_key(user.email),
@@ -78,18 +79,26 @@ def _issue_verification_otp(user: User) -> str:
         timeout=OTP_TTL_SECONDS,
     )
     cache.set(_otp_cooldown_key(user.email), True, timeout=OTP_RESEND_COOLDOWN)
-    send_mail(
-        subject="TZChat Verification Code",
+    html_body = (
+        f"<div style='font-family:Arial,sans-serif;max-width:460px;margin:auto;padding:24px;border:1px solid #e5e7eb;border-radius:12px;'>"
+        f"<h2 style='margin:0 0 8px;color:#111827;'>TZChat Activation Code</h2>"
+        f"<p style='color:#4b5563;font-size:14px;'>Use this 6-digit code to activate your account for the first time:</p>"
+        f"<div style='font-size:32px;font-weight:700;letter-spacing:8px;color:#1d4ed8;padding:16px 0;text-align:center;'>{code}</div>"
+        f"<p style='color:#6b7280;font-size:12px;'>This code expires in 10 minutes. You will not need it again once activated.</p>"
+        f"</div>"
+    )
+    sent = send_mail(
+        subject="TZChat Account Activation Code",
         message=(
-            f"Your TZChat verification code is: {code}\n\n"
-            f"Enter this 6-digit code to verify your email and sign in.\n"
-            f"This code expires in 10 minutes. If you did not create an account, ignore this email."
+            f"Your TZChat 6-digit activation code is: {code}\n\n"
+            f"Enter this code once to activate your account. This code expires in 10 minutes."
         ),
         from_email=settings.DEFAULT_FROM_EMAIL,
         recipient_list=[user.email],
+        html_message=html_body,
         fail_silently=True,
     )
-    return code
+    return code, sent > 0
 
 
 class RegisterView(APIView):
@@ -111,10 +120,15 @@ class RegisterView(APIView):
         user.is_verified = False
         user.save(update_fields=["is_verified"])
 
-        otp_code = _issue_verification_otp(user)
+        otp_code, email_sent = _issue_verification_otp(user)
         payload = {
-            "message": "Registration successful. Enter the 6-digit verification code sent to your email.",
+            "message": (
+                "Enter the 6-digit activation code sent to your email."
+                if email_sent
+                else "Account created, but email delivery failed. Please check email settings or tap Resend Code."
+            ),
             "requires_verification": True,
+            "email_sent": email_sent,
             "email": user.email,
             "user": UserAccountSerializer(user).data,
         }
@@ -209,8 +223,15 @@ class ResendOtpView(APIView):
                 status=status.HTTP_429_TOO_MANY_REQUESTS,
             )
 
-        otp_code = _issue_verification_otp(user)
-        payload = {"message": "A new 6-digit verification code has been sent to your email."}
+        otp_code, email_sent = _issue_verification_otp(user)
+        payload = {
+            "message": (
+                "A new 6-digit activation code has been sent to your email."
+                if email_sent
+                else "Could not deliver email right now. Please verify your email provider configuration."
+            ),
+            "email_sent": email_sent,
+        }
         if settings.DEBUG and settings.EMAIL_BACKEND.endswith("console.EmailBackend"):
             payload["dev_otp"] = otp_code
         return Response(payload, status=status.HTTP_200_OK)
@@ -254,6 +275,7 @@ class GoogleLoginView(APIView):
 
         email = (token_info.get("email") or "").strip().lower()
         full_name = (token_info.get("name") or email.split("@")[0] or "TZChat User").strip()
+        picture_url = (token_info.get("picture") or "").strip()
         if not email:
             return Response({"detail": "Google account did not provide an email."}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -264,9 +286,15 @@ class GoogleLoginView(APIView):
                     {"detail": "Your account has been suspended. Contact support."},
                     status=status.HTTP_403_FORBIDDEN,
                 )
+            update_fields = []
             if not user.is_verified:
                 user.is_verified = True
-                user.save(update_fields=["is_verified"])
+                update_fields.append("is_verified")
+            if full_name and (not user.full_name or user.full_name == "TZChat User"):
+                user.full_name = full_name[:150]
+                update_fields.append("full_name")
+            if update_fields:
+                user.save(update_fields=update_fields)
         else:
             base_username = re.sub(r"[^a-z0-9_]", "", email.split("@")[0].lower())
             if not base_username or not base_username[0].isalpha():
@@ -276,7 +304,6 @@ class GoogleLoginView(APIView):
             while User.objects.filter(username=username).exists():
                 username = f"{base_username[:18]}_{secrets.randbelow(9000) + 1000}"
 
-            # Generate unique placeholder phone so unique constraint is satisfied safely
             placeholder_phone = f"+000{secrets.randbelow(900000000) + 100000000}"
             while User.objects.filter(phone_number=placeholder_phone).exists():
                 placeholder_phone = f"+000{secrets.randbelow(900000000) + 100000000}"
@@ -290,6 +317,22 @@ class GoogleLoginView(APIView):
             )
             user.set_unusable_password()
             user.save()
+
+        # Sync real Google profile picture if the user does not have a profile photo yet
+        if picture_url:
+            try:
+                profile = getattr(user, "profile", None)
+                if profile and not profile.profile_picture:
+                    with urllib.request.urlopen(picture_url, timeout=6) as img_resp:
+                        img_bytes = img_resp.read(2 * 1024 * 1024)
+                        if img_bytes:
+                            profile.profile_picture.save(
+                                f"google_{user.id}.jpg",
+                                ContentFile(img_bytes),
+                                save=True,
+                            )
+            except Exception:
+                pass
 
         refresh = RefreshToken.for_user(user)
         response = Response(
