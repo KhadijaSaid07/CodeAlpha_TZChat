@@ -208,7 +208,10 @@ export default function ChatPage() {
   useEffect(() => {
     if (!user?.id) return;
     const encryptedMsgs = messages.filter(
-      (m) => !m.is_deleted && isEncryptedEnvelope(m.content) && decryptedMap[m.id] === undefined
+      (m) =>
+        !m.is_deleted &&
+        isEncryptedEnvelope(m.content) &&
+        (decryptedMap[m.id] === undefined || decryptedMap[m.id] === null)
     );
     if (encryptedMsgs.length === 0) return;
     let active = true;
@@ -216,9 +219,12 @@ export default function ChatPage() {
       const updates = {};
       for (const m of encryptedMsgs) {
         const isMine = (m.sender?.id ?? m.sender_id) === user.id;
-        updates[m.id] = await decryptFromPeer(user.id, peerPublicKey, m.content, isMine);
+        const plain = await decryptFromPeer(user.id, peerPublicKey, m.content, isMine);
+        if (plain !== null) {
+          updates[m.id] = plain;
+        }
       }
-      if (active) {
+      if (active && Object.keys(updates).length > 0) {
         setDecryptedMap((prev) => ({ ...prev, ...updates }));
       }
     })();
@@ -663,6 +669,9 @@ export default function ChatPage() {
               body: formData,
             });
 
+      if (created?.id && contentText) {
+        setDecryptedMap((prev) => ({ ...prev, [created.id]: contentText }));
+      }
       setMessages((prev) => {
         const withoutTemp = prev.filter((m) => m.id !== tempId);
         return withoutTemp.some((m) => m.id === created.id) ? withoutTemp : [...withoutTemp, created];
@@ -816,12 +825,24 @@ export default function ChatPage() {
 
   async function handleSaveEdit(e) {
     e.preventDefault();
-    if (!editingMsg || !editDraft.trim()) return;
+    const trimmed = editDraft.trim();
+    if (!editingMsg || !trimmed) return;
     try {
+      let contentToSend = trimmed;
+      if (
+        conversation?.conversation_type === "direct" &&
+        peerPublicKey &&
+        user?.id &&
+        isEncryptedEnvelope(editingMsg.content)
+      ) {
+        const encrypted = await encryptForPeer(user.id, peerPublicKey, trimmed);
+        if (encrypted) contentToSend = encrypted;
+      }
       const updated = await apiRequest(`/api/messaging/messages/${editingMsg.id}/`, {
         method: "PATCH",
-        body: JSON.stringify({ content: editDraft.trim() }),
+        body: JSON.stringify({ content: contentToSend }),
       });
+      setDecryptedMap((prev) => ({ ...prev, [updated.id]: trimmed }));
       setMessages((prev) => prev.map((m) => (m.id === updated.id ? { ...m, ...updated } : m)));
       setEditingMsg(null);
       setEditDraft("");
@@ -1970,8 +1991,15 @@ export default function ChatPage() {
                           <button
                             type="button"
                             onClick={() => {
+                              const plain = isEncryptedEnvelope(m.content)
+                                ? decryptedMap[m.id] || ""
+                                : m.content;
+                              const safeText =
+                                plain && !isEncryptedEnvelope(plain) && plain !== "Encrypted message (sent from another device)"
+                                  ? plain
+                                  : "";
                               setEditingMsg(m);
-                              setEditDraft(m.content);
+                              setEditDraft(safeText);
                             }}
                             style={{ background: "none", border: "none", color: "inherit", fontSize: "0.82rem", padding: "2px 3px", lineHeight: 1 }}
                             title="Edit"
