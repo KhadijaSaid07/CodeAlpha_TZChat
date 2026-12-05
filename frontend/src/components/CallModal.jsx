@@ -104,6 +104,9 @@ export default function CallModal({
   const otherParticipants = (participants || []).filter((p) => p.id !== currentUser?.id);
   const [micMuted, setMicMuted] = useState(false);
   const [camOff, setCamOff] = useState(!isVideo);
+  const [speakerOn, setSpeakerOn] = useState(true);
+  const [showMorePanel, setShowMorePanel] = useState(false);
+  const [shareCopied, setShareCopied] = useState(false);
   const [facingMode, setFacingMode] = useState("user");
   const [videoDevices, setVideoDevices] = useState([]);
   const [deviceIdx, setDeviceIdx] = useState(0);
@@ -574,333 +577,584 @@ export default function CallModal({
     );
   }
 
+  const primaryPeer = otherParticipants[0] || null;
+  const activeRemotePeer = remotePeers[0] || null;
+
+  async function handleShareCall() {
+    const link = typeof window !== "undefined" ? window.location.href : "";
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: `TZChat Call · ${chatTitle}`, url: link });
+      } else if (navigator.clipboard) {
+        await navigator.clipboard.writeText(link);
+        setShareCopied(true);
+        setTimeout(() => setShareCopied(false), 2000);
+      }
+    } catch {
+      // Ignore share cancel
+    }
+  }
+
   return (
-    <div className="modal-backdrop" style={{ zIndex: 110 }}>
+    <div
+      style={{
+        position: "fixed",
+        inset: 0,
+        zIndex: 130,
+        background: "#0B141A",
+        backgroundImage:
+          "radial-gradient(rgba(255,255,255,0.035) 1px, transparent 1px), radial-gradient(rgba(255,255,255,0.02) 1px, transparent 1px)",
+        backgroundSize: "28px 28px",
+        backgroundPosition: "0 0, 14px 14px",
+        color: "#FFFFFF",
+        display: "flex",
+        flexDirection: "column",
+        justifyContent: "space-between",
+        overflow: "hidden",
+      }}
+    >
+      {/* Fullscreen Video Layer when in Video Call */}
+      {isVideo && (
+        <div style={{ position: "absolute", inset: 0, zIndex: 0, background: "#050a0e" }}>
+          {activeRemotePeer?.stream ? (
+            <RemoteVideoTile peer={activeRemotePeer} isVideo />
+          ) : !camOff ? (
+            <video
+              ref={localVideoRef}
+              autoPlay
+              playsInline
+              muted
+              style={{
+                width: "100%",
+                height: "100%",
+                objectFit: "cover",
+                filter: activeFilter.css,
+                transform: facingMode === "user" ? "scaleX(-1)" : "none",
+              }}
+            />
+          ) : null}
+          <div
+            style={{
+              position: "absolute",
+              inset: 0,
+              background:
+                "linear-gradient(180deg, rgba(11,20,26,0.72) 0%, rgba(11,20,26,0.12) 38%, rgba(11,20,26,0.18) 65%, rgba(11,20,26,0.82) 100%)",
+              pointerEvents: "none",
+            }}
+          />
+        </div>
+      )}
+
+      {/* Hidden audio elements for remote audio peers */}
+      {!isVideo &&
+        remotePeers.map((peer) => (
+          <div key={peer.userId} style={{ display: "none" }}>
+            <RemoteVideoTile peer={peer} isVideo={false} />
+          </div>
+        ))}
+
+      {/* Top Bar: Minimize | Name & Ringing/Timer | Add Person */}
       <div
-        className="modal-card"
         style={{
-          maxWidth: 740,
+          position: "relative",
+          zIndex: 2,
+          display: "flex",
+          alignItems: "flex-start",
+          justifyContent: "space-between",
+          padding: "18px 18px 8px",
+          maxWidth: 520,
           width: "100%",
-          padding: 16,
-          background: "linear-gradient(160deg, #13102b 0%, #21184d 100%)",
-          color: "#ffffff",
-          border: "1px solid rgba(255,255,255,0.16)",
-          display: "grid",
-          gap: 12,
+          margin: "0 auto",
         }}
       >
-        {/* Call Header */}
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-          <div>
-            <div style={{ fontWeight: 800, fontSize: "1.02rem" }}>
-              {isVideo ? "📹 Video Call" : "📞 Audio Call"} · {chatTitle}
-            </div>
-            <div style={{ fontSize: "0.78rem", color: "#c4b5fd" }}>
-              {remotePeers.length > 0
-                ? `${remotePeers.length + 1} in call · ${formatCallTime(seconds)}`
-                : `${statusText} · ${formatCallTime(seconds)}`}
-            </div>
+        <button
+          type="button"
+          onClick={() => setMinimized(true)}
+          title="Minimize call"
+          aria-label="Minimize call"
+          style={{
+            width: 44,
+            height: 44,
+            borderRadius: "50%",
+            border: "none",
+            background: "rgba(255,255,255,0.12)",
+            color: "#fff",
+            display: "grid",
+            placeItems: "center",
+            cursor: "pointer",
+            backdropFilter: "blur(8px)",
+          }}
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <polyline points="4 14 10 14 10 20" />
+            <polyline points="20 10 14 10 14 4" />
+            <line x1="14" y1="10" x2="21" y2="3" />
+            <line x1="3" y1="21" x2="10" y2="14" />
+          </svg>
+        </button>
+
+        <div style={{ textAlign: "center", flex: 1, padding: "2px 12px" }}>
+          <div style={{ fontSize: "1.15rem", fontWeight: 700, letterSpacing: "-0.01em", color: "#fff" }}>
+            {chatTitle || primaryPeer?.full_name || "Call"}
           </div>
-          <div style={{ display: "flex", gap: 8 }}>
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={() => setMinimized(true)}
-              title="Minimize call so you can chat or browse while staying on the call"
-              style={{
-                borderRadius: 999,
-                background: "rgba(255,255,255,0.14)",
-                color: "#fff",
-                border: "1px solid rgba(255,255,255,0.22)",
-              }}
-            >
-              🗕 Minimize
-            </button>
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={() => setShowAddMember((v) => !v)}
-              style={{
-                borderRadius: 999,
-                background: "rgba(255,255,255,0.14)",
-                color: "#fff",
-                border: "1px solid rgba(255,255,255,0.22)",
-              }}
-            >
-              + Add Member
-            </button>
+          <div style={{ fontSize: "0.84rem", color: "#A0AEB7", marginTop: 3 }}>
+            {remotePeers.length > 0
+              ? `${formatCallTime(seconds)}${remotePeers.length > 1 ? ` · ${remotePeers.length + 1} in call` : ""}`
+              : `${statusText}`}
           </div>
         </div>
 
-        {error && <div className="alert alert-error">{error}</div>}
+        <button
+          type="button"
+          onClick={() => setShowAddMember((v) => !v)}
+          title="Add participant"
+          aria-label="Add participant"
+          style={{
+            width: 44,
+            height: 44,
+            borderRadius: "50%",
+            border: "none",
+            background: showAddMember ? "rgba(225,29,72,0.85)" : "rgba(255,255,255,0.12)",
+            color: "#fff",
+            display: "grid",
+            placeItems: "center",
+            cursor: "pointer",
+            backdropFilter: "blur(8px)",
+          }}
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+            <circle cx="8.5" cy="7" r="4" />
+            <line x1="20" y1="8" x2="20" y2="14" />
+            <line x1="23" y1="11" x2="17" y2="11" />
+          </svg>
+        </button>
+      </div>
 
-        {/* Live Participant Online / Ringing / Calling Status Strip */}
-        {otherParticipants.length > 0 && (
-          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-            {otherParticipants.map((p) => {
-              const joined = remotePeers.some((rp) => rp.userId === p.id);
+      {/* Optional Add Member Drawer */}
+      {showAddMember && (
+        <div
+          style={{
+            position: "relative",
+            zIndex: 4,
+            maxWidth: 440,
+            width: "calc(100% - 32px)",
+            margin: "0 auto",
+            background: "rgba(24, 34, 41, 0.96)",
+            border: "1px solid rgba(255,255,255,0.12)",
+            borderRadius: 18,
+            padding: 12,
+            display: "grid",
+            gap: 8,
+            backdropFilter: "blur(12px)",
+          }}
+        >
+          <input
+            className="input"
+            type="search"
+            placeholder="Search people to add to call..."
+            value={memberQuery}
+            onChange={(e) => setMemberQuery(e.target.value)}
+            style={{
+              padding: "8px 12px",
+              fontSize: "0.85rem",
+              background: "rgba(255,255,255,0.08)",
+              color: "#fff",
+              border: "1px solid rgba(255,255,255,0.14)",
+              borderRadius: 10,
+            }}
+          />
+          <div style={{ display: "grid", gap: 6, maxHeight: 150, overflowY: "auto" }}>
+            {memberResults.map((u) => {
+              const alreadyInvited = invitedIds.includes(u.id);
               return (
-                <span
-                  key={p.id}
+                <div
+                  key={u.id}
                   style={{
-                    display: "inline-flex",
+                    display: "flex",
                     alignItems: "center",
-                    gap: 6,
-                    padding: "4px 10px",
-                    borderRadius: 999,
-                    fontSize: "0.74rem",
-                    fontWeight: 600,
-                    background: joined
-                      ? "rgba(20, 184, 166, 0.24)"
-                      : p.is_online
-                      ? "rgba(34, 197, 94, 0.18)"
-                      : "rgba(255, 255, 255, 0.1)",
-                    border: joined
-                      ? "1px solid #2dd4bf"
-                      : p.is_online
-                      ? "1px solid #4ade80"
-                      : "1px solid rgba(255, 255, 255, 0.16)",
-                    color: "#fff",
+                    justifyContent: "space-between",
+                    gap: 8,
+                    padding: "6px 8px",
+                    borderRadius: 10,
+                    background: "rgba(255,255,255,0.06)",
                   }}
                 >
-                  <span
+                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <UserAvatar src={u.profile_picture_url} name={u.full_name} size={28} />
+                    <span style={{ fontSize: "0.84rem", fontWeight: 600 }}>
+                      {u.full_name}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={alreadyInvited}
+                    onClick={() => handleInviteUser(u)}
                     style={{
-                      width: 7,
-                      height: 7,
-                      borderRadius: "50%",
-                      background: joined ? "#2dd4bf" : p.is_online ? "#4ade80" : "#94a3b8",
+                      border: "none",
+                      borderRadius: 999,
+                      padding: "5px 12px",
+                      fontSize: "0.74rem",
+                      fontWeight: 700,
+                      background: alreadyInvited ? "rgba(255,255,255,0.14)" : "#E11D48",
+                      color: "#fff",
+                      cursor: alreadyInvited ? "default" : "pointer",
                     }}
-                  />
-                  <span>{p.full_name || p.username}</span>
-                  <span style={{ opacity: 0.82 }}>
-                    {joined ? "· Connected" : p.is_online ? "· Ringing..." : "· Calling (Offline)"}
-                  </span>
-                </span>
+                  >
+                    {alreadyInvited ? "Ringing..." : "Add"}
+                  </button>
+                </div>
               );
             })}
           </div>
-        )}
+        </div>
+      )}
 
-        {/* Add Member Inline Drawer */}
-        {showAddMember && (
+      {/* Center Stage: Circular Avatar (Audio / Camera Off) or Floating Self PiP (Video) */}
+      <div
+        style={{
+          position: "relative",
+          zIndex: 2,
+          flex: 1,
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          justifyContent: "center",
+          padding: 20,
+        }}
+      >
+        {error && (
           <div
             style={{
-              background: "rgba(255,255,255,0.08)",
+              marginBottom: 14,
+              background: "rgba(225,29,72,0.18)",
+              border: "1px solid rgba(225,29,72,0.5)",
+              color: "#fecdd3",
+              padding: "8px 14px",
               borderRadius: 12,
-              padding: 10,
-              display: "grid",
-              gap: 8,
+              fontSize: "0.82rem",
+              maxWidth: 360,
+              textAlign: "center",
             }}
           >
-            <input
-              className="input"
-              type="search"
-              placeholder="Search TZChat users to add to this call..."
-              value={memberQuery}
-              onChange={(e) => setMemberQuery(e.target.value)}
-              style={{ padding: "7px 10px", fontSize: "0.84rem" }}
-            />
-            <div style={{ display: "grid", gap: 6, maxHeight: 150, overflowY: "auto" }}>
-              {memberResults.map((u) => {
-                const alreadyInvited = invitedIds.includes(u.id);
-                return (
-                  <div
-                    key={u.id}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      gap: 8,
-                      padding: "6px 8px",
-                      borderRadius: 10,
-                      background: "rgba(255,255,255,0.08)",
-                    }}
-                  >
-                    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                      <UserAvatar src={u.profile_picture_url} name={u.full_name} size={28} />
-                      <span style={{ fontSize: "0.84rem", fontWeight: 600 }}>
-                        {u.full_name} <span style={{ opacity: 0.7 }}>@{u.username}</span>
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      disabled={alreadyInvited}
-                      onClick={() => handleInviteUser(u)}
-                      className="btn btn-primary btn-sm"
-                      style={{ borderRadius: 999, fontSize: "0.74rem", padding: "4px 10px" }}
-                    >
-                      {alreadyInvited ? "Ringing..." : "Invite"}
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
+            {error}
           </div>
         )}
 
-        {/* Video / Audio Participant Grid */}
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns:
-              remotePeers.length > 0 ? "repeat(auto-fit, minmax(220px, 1fr))" : "1fr",
-            gap: 10,
-          }}
-        >
-          {/* Local Tile */}
+        {(!isVideo || camOff) && (
           <div
             style={{
-              position: "relative",
-              borderRadius: 16,
+              width: 172,
+              height: 172,
+              borderRadius: "50%",
               overflow: "hidden",
-              background: "#0b091c",
-              minHeight: isVideo ? 230 : 120,
+              boxShadow: "0 16px 48px rgba(0,0,0,0.55)",
+              border: "3px solid rgba(255,255,255,0.14)",
               display: "grid",
               placeItems: "center",
-              border: "1px solid rgba(168, 85, 247, 0.4)",
+              background: "#1F2C34",
             }}
           >
-            {isVideo && !camOff ? (
-              <video
-                ref={localVideoRef}
-                autoPlay
-                playsInline
-                muted
-                style={{
-                  width: "100%",
-                  height: "100%",
-                  maxHeight: 310,
-                  objectFit: "cover",
-                  display: "block",
-                  filter: activeFilter.css,
-                  transform: facingMode === "user" ? "scaleX(-1)" : "none",
-                }}
-              />
-            ) : (
-              <div style={{ display: "grid", placeItems: "center", gap: 8, padding: 18 }}>
-                <UserAvatar name={currentUser?.full_name || "You"} size={56} />
-                <div style={{ fontWeight: 700, fontSize: "0.9rem" }}>You</div>
-                <span style={{ fontSize: "0.75rem", color: "#c4b5fd" }}>
-                  {micMuted ? "Mic muted" : isVideo ? "Camera paused" : "Speaking..."}
-                </span>
-              </div>
-            )}
-            <span
-              style={{
-                position: "absolute",
-                bottom: 8,
-                left: 10,
-                background: "rgba(15, 13, 40, 0.72)",
-                color: "#fff",
-                padding: "3px 9px",
-                borderRadius: 999,
-                fontSize: "0.74rem",
-                fontWeight: 600,
-              }}
-            >
-              You {filterId !== "none" && isVideo ? `· ${activeFilter.label}` : ""}
-            </span>
-          </div>
-
-          {/* Remote Participant Tiles */}
-          {remotePeers.map((peer) => (
-            <RemoteVideoTile key={peer.userId} peer={peer} isVideo={isVideo} />
-          ))}
-        </div>
-
-        {/* Live Video Filters Strip (Includes Ice Filter - Sent Live to Remote Peers!) */}
-        {isVideo && !camOff && (
-          <div style={{ display: "flex", gap: 6, overflowX: "auto", paddingBottom: 2 }}>
-            {CALL_FILTERS.map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                onClick={() => setFilterId(f.id)}
-                style={{
-                  border: filterId === f.id ? "1.5px solid #38bdf8" : "1px solid rgba(255,255,255,0.2)",
-                  background: filterId === f.id ? "rgba(56, 189, 248, 0.25)" : "rgba(255,255,255,0.08)",
-                  color: "#fff",
-                  borderRadius: 999,
-                  padding: "4px 12px",
-                  fontSize: "0.75rem",
-                  fontWeight: 700,
-                  cursor: "pointer",
-                  flexShrink: 0,
-                }}
-              >
-                {f.label}
-              </button>
-            ))}
+            <UserAvatar
+              src={primaryPeer?.profile_picture_url}
+              name={chatTitle || primaryPeer?.full_name || "Call"}
+              size={172}
+            />
           </div>
         )}
 
-        {/* Call Control Bar */}
-        <div style={{ display: "flex", justifyContent: "center", gap: 10, flexWrap: "wrap", paddingTop: 4 }}>
+        {/* Floating Local Self-View PiP when remote video is connected */}
+        {isVideo && !camOff && activeRemotePeer?.stream && (
+          <div
+            onClick={handleFlipCamera}
+            title="Tap to switch camera"
+            style={{
+              position: "fixed",
+              top: 84,
+              right: 18,
+              width: 108,
+              height: 152,
+              borderRadius: 16,
+              overflow: "hidden",
+              border: "2px solid rgba(255,255,255,0.28)",
+              boxShadow: "0 10px 28px rgba(0,0,0,0.45)",
+              background: "#090d11",
+              cursor: "pointer",
+              zIndex: 5,
+            }}
+          >
+            <video
+              ref={localVideoRef}
+              autoPlay
+              playsInline
+              muted
+              style={{
+                width: "100%",
+                height: "100%",
+                objectFit: "cover",
+                filter: activeFilter.css,
+                transform: facingMode === "user" ? "scaleX(-1)" : "none",
+              }}
+            />
+          </div>
+        )}
+      </div>
+
+      {/* Bottom Rounded Control Sheet (Exact 2x3 WhatsApp-Style Layout) */}
+      <div
+        style={{
+          position: "relative",
+          zIndex: 3,
+          width: "100%",
+          maxWidth: 440,
+          margin: "0 auto",
+          padding: "0 14px 20px",
+        }}
+      >
+        {/* Expandable More Tray (Camera Flip & Video Filters) */}
+        {showMorePanel && (
+          <div
+            style={{
+              marginBottom: 10,
+              background: "rgba(26, 36, 43, 0.96)",
+              border: "1px solid rgba(255,255,255,0.1)",
+              borderRadius: 20,
+              padding: "12px 14px",
+              display: "grid",
+              gap: 10,
+              backdropFilter: "blur(12px)",
+            }}
+          >
+            {isVideo && (
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <span style={{ fontSize: "0.8rem", color: "#cbd5e1", fontWeight: 600 }}>
+                  Camera Direction
+                </span>
+                <button
+                  type="button"
+                  onClick={handleFlipCamera}
+                  style={{
+                    border: "1px solid rgba(255,255,255,0.18)",
+                    background: "rgba(255,255,255,0.1)",
+                    color: "#fff",
+                    borderRadius: 999,
+                    padding: "5px 12px",
+                    fontSize: "0.76rem",
+                    fontWeight: 600,
+                    cursor: "pointer",
+                  }}
+                >
+                  Switch to {facingMode === "user" ? "Back" : "Front"}
+                </button>
+              </div>
+            )}
+            {isVideo && !camOff && (
+              <div style={{ display: "flex", gap: 6, overflowX: "auto", paddingBottom: 2 }}>
+                {CALL_FILTERS.map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setFilterId(f.id)}
+                    style={{
+                      border: filterId === f.id ? "1.5px solid #E11D48" : "1px solid rgba(255,255,255,0.16)",
+                      background: filterId === f.id ? "rgba(225,29,72,0.28)" : "rgba(255,255,255,0.08)",
+                      color: "#fff",
+                      borderRadius: 999,
+                      padding: "4px 12px",
+                      fontSize: "0.74rem",
+                      fontWeight: 600,
+                      cursor: "pointer",
+                      flexShrink: 0,
+                    }}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+            )}
+            {!isVideo && (
+              <p style={{ margin: 0, fontSize: "0.78rem", color: "#94a3b8", textAlign: "center" }}>
+                End-to-end encrypted TZChat audio call · {formatCallTime(seconds)}
+              </p>
+            )}
+          </div>
+        )}
+
+        <div
+          style={{
+            background: "rgba(28, 35, 40, 0.94)",
+            borderRadius: 28,
+            padding: "20px 16px 18px",
+            border: "1px solid rgba(255,255,255,0.08)",
+            boxShadow: "0 18px 42px rgba(0,0,0,0.5)",
+            backdropFilter: "blur(14px)",
+            display: "grid",
+            gridTemplateColumns: "repeat(3, 1fr)",
+            rowGap: 18,
+            columnGap: 12,
+          }}
+        >
+          {/* Speaker */}
+          <button
+            type="button"
+            onClick={() => setSpeakerOn((v) => !v)}
+            style={{ background: "none", border: "none", color: "#fff", display: "flex", flexDirection: "column", alignItems: "center", gap: 7, cursor: "pointer" }}
+          >
+            <span
+              style={{
+                width: 56,
+                height: 56,
+                borderRadius: "50%",
+                background: speakerOn ? "rgba(255,255,255,0.16)" : "rgba(255,255,255,0.07)",
+                display: "grid",
+                placeItems: "center",
+              }}
+            >
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor" />
+                {speakerOn && (
+                  <>
+                    <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+                    <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+                  </>
+                )}
+              </svg>
+            </span>
+            <span style={{ fontSize: "0.78rem", color: "#E2E8F0", fontWeight: 500 }}>Speaker</span>
+          </button>
+
+          {/* Video */}
+          <button
+            type="button"
+            onClick={toggleCam}
+            disabled={!isVideo}
+            style={{ background: "none", border: "none", color: isVideo ? "#fff" : "#64748B", display: "flex", flexDirection: "column", alignItems: "center", gap: 7, cursor: isVideo ? "pointer" : "default" }}
+          >
+            <span
+              style={{
+                width: 56,
+                height: 56,
+                borderRadius: "50%",
+                background: isVideo && !camOff ? "rgba(255,255,255,0.16)" : "rgba(255,255,255,0.07)",
+                display: "grid",
+                placeItems: "center",
+              }}
+            >
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <polygon points="23 7 16 12 23 17 23 7" />
+                <rect x="1" y="5" width="15" height="14" rx="2" ry="2" />
+                {(!isVideo || camOff) && <line x1="2" y1="2" x2="22" y2="22" />}
+              </svg>
+            </span>
+            <span style={{ fontSize: "0.78rem", color: isVideo ? "#E2E8F0" : "#64748B", fontWeight: 500 }}>
+              Video
+            </span>
+          </button>
+
+          {/* Mute */}
           <button
             type="button"
             onClick={toggleMic}
-            style={{
-              border: "none",
-              borderRadius: 999,
-              padding: "10px 16px",
-              background: micMuted ? "#e11d48" : "rgba(255,255,255,0.14)",
-              color: "#fff",
-              fontWeight: 700,
-              cursor: "pointer",
-            }}
+            style={{ background: "none", border: "none", color: "#fff", display: "flex", flexDirection: "column", alignItems: "center", gap: 7, cursor: "pointer" }}
           >
-            {micMuted ? "🔇 Unmute" : "🎤 Mute"}
+            <span
+              style={{
+                width: 56,
+                height: 56,
+                borderRadius: "50%",
+                background: micMuted ? "#FFFFFF" : "rgba(255,255,255,0.12)",
+                color: micMuted ? "#0B141A" : "#FFFFFF",
+                display: "grid",
+                placeItems: "center",
+              }}
+            >
+              <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" />
+                <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                <line x1="12" y1="19" x2="12" y2="23" />
+                <line x1="8" y1="23" x2="16" y2="23" />
+                {micMuted && <line x1="2" y1="2" x2="22" y2="22" />}
+              </svg>
+            </span>
+            <span style={{ fontSize: "0.78rem", color: "#E2E8F0", fontWeight: 500 }}>
+              {micMuted ? "Unmute" : "Mute"}
+            </span>
           </button>
 
-          {isVideo && (
-            <>
-              <button
-                type="button"
-                onClick={toggleCam}
-                style={{
-                  border: "none",
-                  borderRadius: 999,
-                  padding: "10px 16px",
-                  background: camOff ? "#e11d48" : "rgba(255,255,255,0.14)",
-                  color: "#fff",
-                  fontWeight: 700,
-                  cursor: "pointer",
-                }}
-              >
-                {camOff ? "📷 Cam On" : "📹 Cam Off"}
-              </button>
-              <button
-                type="button"
-                onClick={handleFlipCamera}
-                style={{
-                  border: "none",
-                  borderRadius: 999,
-                  padding: "10px 16px",
-                  background: "rgba(255,255,255,0.14)",
-                  color: "#fff",
-                  fontWeight: 700,
-                  cursor: "pointer",
-                }}
-              >
-                🔄 {facingMode === "user" ? "Back Cam" : "Front Cam"}
-              </button>
-            </>
-          )}
+          {/* More */}
+          <button
+            type="button"
+            onClick={() => setShowMorePanel((v) => !v)}
+            style={{ background: "none", border: "none", color: "#fff", display: "flex", flexDirection: "column", alignItems: "center", gap: 7, cursor: "pointer" }}
+          >
+            <span
+              style={{
+                width: 56,
+                height: 56,
+                borderRadius: "50%",
+                background: showMorePanel ? "rgba(255,255,255,0.22)" : "rgba(255,255,255,0.12)",
+                display: "grid",
+                placeItems: "center",
+              }}
+            >
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+                <circle cx="5" cy="12" r="2.1" />
+                <circle cx="12" cy="12" r="2.1" />
+                <circle cx="19" cy="12" r="2.1" />
+              </svg>
+            </span>
+            <span style={{ fontSize: "0.78rem", color: "#E2E8F0", fontWeight: 500 }}>More</span>
+          </button>
 
+          {/* Share */}
+          <button
+            type="button"
+            onClick={handleShareCall}
+            style={{ background: "none", border: "none", color: "#fff", display: "flex", flexDirection: "column", alignItems: "center", gap: 7, cursor: "pointer" }}
+          >
+            <span
+              style={{
+                width: 56,
+                height: 56,
+                borderRadius: "50%",
+                background: "rgba(255,255,255,0.12)",
+                display: "grid",
+                placeItems: "center",
+              }}
+            >
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="3" y="4" width="18" height="14" rx="2" />
+                <polyline points="8 11 12 7 16 11" />
+                <line x1="12" y1="7" x2="12" y2="15" />
+              </svg>
+            </span>
+            <span style={{ fontSize: "0.78rem", color: "#E2E8F0", fontWeight: 500 }}>
+              {shareCopied ? "Copied" : "Share"}
+            </span>
+          </button>
+
+          {/* End */}
           <button
             type="button"
             onClick={onClose}
-            style={{
-              border: "none",
-              borderRadius: 999,
-              padding: "10px 22px",
-              background: "#dc2626",
-              color: "#fff",
-              fontWeight: 800,
-              cursor: "pointer",
-            }}
+            style={{ background: "none", border: "none", color: "#fff", display: "flex", flexDirection: "column", alignItems: "center", gap: 7, cursor: "pointer" }}
           >
-            📞 End Call
+            <span
+              style={{
+                width: 56,
+                height: 56,
+                borderRadius: "50%",
+                background: "#E11D48",
+                boxShadow: "0 6px 20px rgba(225,29,72,0.45)",
+                display: "grid",
+                placeItems: "center",
+              }}
+            >
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M12 9c-1.6 0-3.15.25-4.6.72v3.1c0 .39-.23.74-.56.9-.98.49-1.87 1.12-2.66 1.85-.18.18-.43.28-.7.28-.28 0-.53-.11-.71-.29L.29 13.08a.956.956 0 0 1 0-1.36C3.35 8.68 7.45 7 12 7s8.65 1.68 11.71 4.72c.18.18.29.43.29.71 0 .28-.11.53-.29.71l-2.48 2.48c-.18.18-.43.29-.71.29-.27 0-.52-.11-.7-.28a11.27 11.27 0 0 0-2.67-1.85.996.996 0 0 1-.56-.9v-3.1C15.15 9.25 13.6 9 12 9z" />
+              </svg>
+            </span>
+            <span style={{ fontSize: "0.78rem", color: "#E2E8F0", fontWeight: 500 }}>End</span>
           </button>
         </div>
       </div>
