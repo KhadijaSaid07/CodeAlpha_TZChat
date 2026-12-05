@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import GoogleSignInButton from "../components/GoogleSignInButton";
 import PasswordInput from "../components/PasswordInput";
 import TZLogo from "../components/TZLogo";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 
 export default function RegisterPage() {
-  const { register } = useAuth();
+  const { register, verifyOtp, resendOtp, loginWithGoogle } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
@@ -26,15 +27,20 @@ export default function RegisterPage() {
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
+  // OTP Verification Step
+  const [verifyStep, setVerifyStep] = useState(false);
+  const [pendingEmail, setPendingEmail] = useState("");
+  const [otpCode, setOtpCode] = useState("");
+  const [resending, setResending] = useState(false);
+  const [infoMsg, setInfoMsg] = useState("");
+
   function updateField(field, value) {
     if (field === "full_name") {
-      // Prevent typing numbers or invalid symbols in Full Name
       const lettersOnly = value.replace(/[^A-Za-z\s'-]/g, "");
       setForm((prev) => ({ ...prev, full_name: lettersOnly }));
       return;
     }
     if (field === "phone_number") {
-      // Allow only leading + and digits/spaces/hyphens
       const phoneClean = value.replace(/[^0-9+\s-]/g, "");
       setForm((prev) => ({ ...prev, phone_number: phoneClean }));
       return;
@@ -45,6 +51,7 @@ export default function RegisterPage() {
   async function handleSubmit(e) {
     e.preventDefault();
     setError("");
+    setInfoMsg("");
     const trimmedName = form.full_name.trim();
     const trimmedUsername = form.username.trim();
     const trimmedEmail = form.email.trim();
@@ -81,19 +88,77 @@ export default function RegisterPage() {
 
     setSubmitting(true);
     try {
-      await register({
+      const res = await register({
         ...form,
         full_name: trimmedName,
         username: trimmedUsername,
         email: trimmedEmail,
         phone_number: cleanedPhone,
       });
-      showToast("Your registration is successful! Please login.");
-      navigate("/login", {
-        state: { successMessage: "Your registration is successful! Please login.", from: nextUrl },
-      });
+      setPendingEmail(res?.email || trimmedEmail);
+      setVerifyStep(true);
+      setInfoMsg("Enter the 6-digit verification code sent to your email.");
+      showToast("Verification code sent to your email!");
     } catch (err) {
       setError(err.message || "Registration failed.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleVerifyOtp(e) {
+    e.preventDefault();
+    setError("");
+    const cleaned = otpCode.replace(/\D/g, "").trim();
+    if (cleaned.length !== 6) {
+      setError("Please enter the 6-digit verification code.");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await verifyOtp(pendingEmail, cleaned);
+      showToast("Email verified! You are now signed in.");
+      if (nextUrl) {
+        sessionStorage.removeItem("tzchat_next");
+        navigate(nextUrl, { replace: true });
+      } else {
+        navigate("/home", { replace: true });
+      }
+    } catch (err) {
+      setError(err.message || "Invalid or expired verification code.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleResendOtp() {
+    setError("");
+    setInfoMsg("");
+    setResending(true);
+    try {
+      const res = await resendOtp(pendingEmail);
+      setInfoMsg(res?.message || "A new 6-digit code has been sent.");
+    } catch (err) {
+      setError(err.message || "Could not resend verification code.");
+    } finally {
+      setResending(false);
+    }
+  }
+
+  async function handleGoogleCredential(credential) {
+    setError("");
+    setSubmitting(true);
+    try {
+      await loginWithGoogle(credential);
+      showToast("Signed in with Google!");
+      if (nextUrl) {
+        sessionStorage.removeItem("tzchat_next");
+        navigate(nextUrl, { replace: true });
+      } else {
+        navigate("/home", { replace: true });
+      }
+    } catch (err) {
+      setError(err.message || "Google sign-in failed.");
     } finally {
       setSubmitting(false);
     }
@@ -109,122 +174,168 @@ export default function RegisterPage() {
           <TZLogo size={40} />
         </div>
 
-        <h2 style={{ fontSize: "1.4rem", marginBottom: 4 }}>Create Account</h2>
-        <p style={{ color: "var(--muted)", fontSize: "0.88rem", marginBottom: 14 }}>
-          Join TZChat in seconds. Enter your details below.
-        </p>
+        {verifyStep ? (
+          <>
+            <h2 style={{ fontSize: "1.4rem", marginBottom: 4 }}>Verify Your Email</h2>
+            <p style={{ color: "var(--muted)", fontSize: "0.88rem", marginBottom: 14 }}>
+              We sent a 6-digit verification code to <strong>{pendingEmail}</strong>.
+            </p>
 
-        {invitedBy && (
-          <div
-            style={{
-              background: "var(--primary-light)",
-              color: "var(--primary)",
-              border: "1px solid var(--border)",
-              borderRadius: 12,
-              padding: "10px 12px",
-              fontSize: "0.86rem",
-              fontWeight: 600,
-              marginBottom: 14,
-            }}
-          >
-            🎉 You were invited by <strong>@{invitedBy}</strong> to join TZChat!
-          </div>
-        )}
+            {infoMsg && <div className="alert alert-success">{infoMsg}</div>}
+            {error && <div className="alert alert-error">{error}</div>}
 
-        {error && <div className="alert alert-error">{error}</div>}
+            <form onSubmit={handleVerifyOtp} style={{ display: "grid", gap: 12 }}>
+              <input
+                className="input"
+                type="text"
+                inputMode="numeric"
+                maxLength={6}
+                placeholder="Enter 6-digit code"
+                value={otpCode}
+                onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                style={{ textAlign: "center", letterSpacing: "0.35em", fontSize: "1.2rem", fontWeight: 700 }}
+                autoFocus
+                required
+              />
+              <button type="submit" className="btn btn-primary" disabled={submitting}>
+                {submitting ? "Verifying..." : "Verify & Continue"}
+              </button>
+              <button
+                type="button"
+                className="btn btn-outline"
+                onClick={handleResendOtp}
+                disabled={resending}
+              >
+                {resending ? "Sending new code..." : "Resend Code"}
+              </button>
+            </form>
+          </>
+        ) : (
+          <>
+            <h2 style={{ fontSize: "1.4rem", marginBottom: 4 }}>Create Account</h2>
+            <p style={{ color: "var(--muted)", fontSize: "0.88rem", marginBottom: 14 }}>
+              Join TZChat in seconds. Enter your details below.
+            </p>
 
-        <form onSubmit={handleSubmit} style={{ display: "grid", gap: 11 }}>
-          <input
-            className="input"
-            type="text"
-            placeholder="Full Name"
-            value={form.full_name}
-            onChange={(e) => updateField("full_name", e.target.value)}
-            required
-          />
-          <input
-            className="input"
-            type="text"
-            name="username"
-            autoComplete="username"
-            placeholder="Username"
-            value={form.username}
-            onChange={(e) => updateField("username", e.target.value)}
-            required
-          />
-          <input
-            className="input"
-            type="email"
-            autoComplete="email"
-            placeholder="Email Address"
-            value={form.email}
-            onChange={(e) => updateField("email", e.target.value)}
-            required
-          />
-          <input
-            className="input"
-            type="tel"
-            autoComplete="tel"
-            placeholder="Phone number (e.g. +255712345678)"
-            value={form.phone_number}
-            onChange={(e) => updateField("phone_number", e.target.value)}
-            required
-          />
-          <PasswordInput
-            value={form.password}
-            onChange={(e) => updateField("password", e.target.value)}
-            placeholder="Password (min 8 characters)"
-            autoComplete="new-password"
-          />
-          <PasswordInput
-            value={form.confirm_password}
-            onChange={(e) => updateField("confirm_password", e.target.value)}
-            placeholder="Confirm Password"
-            autoComplete="new-password"
-          />
+            {invitedBy && (
+              <div
+                style={{
+                  background: "var(--primary-light)",
+                  color: "var(--primary)",
+                  border: "1px solid var(--border)",
+                  borderRadius: 12,
+                  padding: "10px 12px",
+                  fontSize: "0.86rem",
+                  fontWeight: 600,
+                  marginBottom: 14,
+                }}
+              >
+                You were invited by <strong>@{invitedBy}</strong> to join TZChat!
+              </div>
+            )}
 
-          <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.84rem", color: "var(--muted)", marginTop: 2 }}>
-            <input
-              type="checkbox"
-              checked={agreed}
-              onChange={(e) => setAgreed(e.target.checked)}
-              style={{ accentColor: "var(--primary)", width: 16, height: 16, flexShrink: 0 }}
+            {error && <div className="alert alert-error">{error}</div>}
+
+            <form onSubmit={handleSubmit} style={{ display: "grid", gap: 11 }}>
+              <input
+                className="input"
+                type="text"
+                placeholder="Full Name"
+                value={form.full_name}
+                onChange={(e) => updateField("full_name", e.target.value)}
+                required
+              />
+              <input
+                className="input"
+                type="text"
+                name="username"
+                autoComplete="username"
+                placeholder="Username"
+                value={form.username}
+                onChange={(e) => updateField("username", e.target.value)}
+                required
+              />
+              <input
+                className="input"
+                type="email"
+                autoComplete="email"
+                placeholder="Email Address"
+                value={form.email}
+                onChange={(e) => updateField("email", e.target.value)}
+                required
+              />
+              <input
+                className="input"
+                type="tel"
+                autoComplete="tel"
+                placeholder="Phone number (e.g. +255712345678)"
+                value={form.phone_number}
+                onChange={(e) => updateField("phone_number", e.target.value)}
+                required
+              />
+              <PasswordInput
+                value={form.password}
+                onChange={(e) => updateField("password", e.target.value)}
+                placeholder="Password (min 8 characters)"
+                autoComplete="new-password"
+              />
+              <PasswordInput
+                value={form.confirm_password}
+                onChange={(e) => updateField("confirm_password", e.target.value)}
+                placeholder="Confirm Password"
+                autoComplete="new-password"
+              />
+
+              <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.84rem", color: "var(--muted)", marginTop: 2 }}>
+                <input
+                  type="checkbox"
+                  checked={agreed}
+                  onChange={(e) => setAgreed(e.target.checked)}
+                  style={{ accentColor: "var(--primary)", width: 16, height: 16, flexShrink: 0 }}
+                />
+                <span>
+                  I agree to the{" "}
+                  <Link
+                    to="/terms"
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={(e) => e.stopPropagation()}
+                    style={{ fontWeight: 600, textDecoration: "underline" }}
+                  >
+                    Terms of Service
+                  </Link>{" "}
+                  and{" "}
+                  <Link
+                    to="/privacy"
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={(e) => e.stopPropagation()}
+                    style={{ fontWeight: 600, textDecoration: "underline" }}
+                  >
+                    Privacy Policy
+                  </Link>
+                </span>
+              </label>
+
+              <button type="submit" className="btn btn-primary" disabled={submitting} style={{ marginTop: 4 }}>
+                {submitting ? "Creating Account..." : "Create Account"}
+              </button>
+            </form>
+
+            <GoogleSignInButton
+              label="signup_with"
+              onCredential={handleGoogleCredential}
+              onError={(msg) => setError(msg)}
             />
-            <span>
-              I agree to the{" "}
-              <Link
-                to="/terms"
-                target="_blank"
-                rel="noreferrer"
-                onClick={(e) => e.stopPropagation()}
-                style={{ fontWeight: 600, textDecoration: "underline" }}
-              >
-                Terms of Service
-              </Link>{" "}
-              and{" "}
-              <Link
-                to="/privacy"
-                target="_blank"
-                rel="noreferrer"
-                onClick={(e) => e.stopPropagation()}
-                style={{ fontWeight: 600, textDecoration: "underline" }}
-              >
-                Privacy Policy
+
+            <p style={{ textAlign: "center", marginTop: 16, fontSize: "0.88rem", color: "var(--muted)" }}>
+              Already have an account?{" "}
+              <Link to="/login" state={{ from: nextUrl }} style={{ fontWeight: 600 }}>
+                Login
               </Link>
-            </span>
-          </label>
-
-          <button type="submit" className="btn btn-primary" disabled={submitting} style={{ marginTop: 4 }}>
-            {submitting ? "Creating Account..." : "Create Account"}
-          </button>
-        </form>
-
-        <p style={{ textAlign: "center", marginTop: 16, fontSize: "0.88rem", color: "var(--muted)" }}>
-          Already have an account?{" "}
-          <Link to="/login" state={{ from: nextUrl }} style={{ fontWeight: 600 }}>
-            Login
-          </Link>
-        </p>
+            </p>
+          </>
+        )}
       </div>
     </div>
   );
