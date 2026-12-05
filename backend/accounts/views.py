@@ -1,4 +1,10 @@
+import json
 import os
+import re
+import secrets
+import urllib.error
+import urllib.parse
+import urllib.request
 
 from django.conf import settings
 from django.core.cache import cache
@@ -50,12 +56,48 @@ def _clear_refresh_cookie(response: Response) -> None:
     )
 
 
+OTP_TTL_SECONDS = 10 * 60
+OTP_MAX_ATTEMPTS = 5
+OTP_RESEND_COOLDOWN = 45
+
+
+def _otp_cache_key(email: str) -> str:
+    return f"tzchat_email_otp:{email.strip().lower()}"
+
+
+def _otp_cooldown_key(email: str) -> str:
+    return f"tzchat_email_otp_cd:{email.strip().lower()}"
+
+
+def _issue_verification_otp(user: User) -> str:
+    """Generate a 6-digit OTP and email ONLY the verification code (no welcome email)."""
+    code = f"{secrets.randbelow(900000) + 100000}"
+    cache.set(
+        _otp_cache_key(user.email),
+        {"code": code, "attempts": 0},
+        timeout=OTP_TTL_SECONDS,
+    )
+    cache.set(_otp_cooldown_key(user.email), True, timeout=OTP_RESEND_COOLDOWN)
+    send_mail(
+        subject="TZChat Verification Code",
+        message=(
+            f"Your TZChat verification code is: {code}\n\n"
+            f"Enter this 6-digit code to verify your email and sign in.\n"
+            f"This code expires in 10 minutes. If you did not create an account, ignore this email."
+        ),
+        from_email=settings.DEFAULT_FROM_EMAIL,
+        recipient_list=[user.email],
+        fail_silently=True,
+    )
+    return code
+
+
 class RegisterView(APIView):
     permission_classes = [permissions.AllowAny]
 
     @extend_schema(
         tags=["Authentication"],
-        summary="Register a new user account",
+        summary="Register a new user account and send 6-digit email OTP",
         request=RegisterSerializer,
         responses={
             201: UserAccountSerializer,
@@ -66,40 +108,198 @@ class RegisterView(APIView):
         serializer = RegisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
+        user.is_verified = False
+        user.save(update_fields=["is_verified"])
 
-        frontend_url = os.getenv("FRONTEND_URL", "https://tzchat-theta.vercel.app").rstrip("/")
-        display_name = user.full_name or user.username
-        send_mail(
-            subject="Welcome to TZChat - Your Account Is Ready!",
-            message=(
-                f"Dear {display_name},\n\n"
-                f"Welcome to TZChat! We are thrilled to have you join our community.\n\n"
-                f"Your account has been created successfully:\n"
-                f"  - Full Name: {display_name}\n"
-                f"  - Username: @{user.username}\n\n"
-                f"Here is what you can do right away on TZChat:\n"
-                f"  - Chat privately or in groups with real-time messaging, voice notes, photos, and videos\n"
-                f"  - Make instant audio and video calls with friends\n"
-                f"  - Share posts, explore communities, and customize your privacy settings\n\n"
-                f"Sign in anytime here:\n{frontend_url}/login\n\n"
-                f"If you ever need help, reach out to us anytime via the Contact page on TZChat.\n\n"
-                f"Warm regards,\n"
-                f"The TZChat Team\n"
-                f"Connect. Chat. Share."
-            ),
-            from_email=settings.DEFAULT_FROM_EMAIL,
-            recipient_list=[user.email],
-            fail_silently=True,
-        )
+        otp_code = _issue_verification_otp(user)
+        payload = {
+            "message": "Registration successful. Enter the 6-digit verification code sent to your email.",
+            "requires_verification": True,
+            "email": user.email,
+            "user": UserAccountSerializer(user).data,
+        }
+        if settings.DEBUG and settings.EMAIL_BACKEND.endswith("console.EmailBackend"):
+            payload["dev_otp"] = otp_code
+        return Response(payload, status=status.HTTP_201_CREATED)
+
+
+class VerifyOtpView(APIView):
+    permission_classes = [permissions.AllowAny]
+
+    @extend_schema(
+        tags=["Authentication"],
+        summary="Verify 6-digit email OTP and sign in",
+    )
+    def post(self, request):
+        email = (request.data.get("email") or "").strip().lower()
+        code = (request.data.get("otp") or request.data.get("code") or "").strip()
+
+        if not email or not code:
+            return Response(
+                {"detail": "Email and 6-digit verification code are required."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        user = User.objects.filter(email=email).first()
+        if not user:
+            return Response({"detail": "Account not found."}, status=status.HTTP_404_NOT_FOUND)
+
+        record = cache.get(_otp_cache_key(email))
+        if not record:
+            return Response(
+                {"detail": "Verification code has expired. Please request a new code."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if record.get("attempts", 0) >= OTP_MAX_ATTEMPTS:
+            cache.delete(_otp_cache_key(email))
+            return Response(
+                {"detail": "Too many incorrect attempts. Please request a new code."},
+                status=status.HTTP_429_TOO_MANY_REQUESTS,
+            )
+
+        if not secrets.compare_digest(str(record.get("code", "")), code):
+            record["attempts"] = record.get("attempts", 0) + 1
+            cache.set(_otp_cache_key(email), record, timeout=OTP_TTL_SECONDS)
+            return Response(
+                {"detail": "Invalid verification code. Please try again."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        cache.delete(_otp_cache_key(email))
+        user.is_verified = True
+        user.save(update_fields=["is_verified"])
 
         refresh = RefreshToken.for_user(user)
         response = Response(
             {
-                "message": "Account created successfully.",
+                "message": "Email verified successfully.",
                 "user": UserAccountSerializer(user).data,
                 "access": str(refresh.access_token),
+                "refresh": str(refresh),
             },
-            status=status.HTTP_201_CREATED,
+            status=status.HTTP_200_OK,
+        )
+        _set_refresh_cookie(response, str(refresh))
+        return response
+
+
+class ResendOtpView(APIView):
+    permission_classes = [permissions.AllowAny]
+
+    @extend_schema(
+        tags=["Authentication"],
+        summary="Resend 6-digit email verification OTP",
+    )
+    def post(self, request):
+        email = (request.data.get("email") or "").strip().lower()
+        if not email:
+            return Response({"detail": "Email is required."}, status=status.HTTP_400_BAD_REQUEST)
+
+        user = User.objects.filter(email=email).first()
+        if not user:
+            return Response({"message": "If the account exists, a new verification code was sent."})
+
+        if user.is_verified:
+            return Response({"message": "This email is already verified. You can sign in."})
+
+        if cache.get(_otp_cooldown_key(email)):
+            return Response(
+                {"detail": "Please wait a moment before requesting another code."},
+                status=status.HTTP_429_TOO_MANY_REQUESTS,
+            )
+
+        otp_code = _issue_verification_otp(user)
+        payload = {"message": "A new 6-digit verification code has been sent to your email."}
+        if settings.DEBUG and settings.EMAIL_BACKEND.endswith("console.EmailBackend"):
+            payload["dev_otp"] = otp_code
+        return Response(payload, status=status.HTTP_200_OK)
+
+
+class GoogleLoginView(APIView):
+    permission_classes = [permissions.AllowAny]
+
+    @extend_schema(
+        tags=["Authentication"],
+        summary="Sign in or register safely using a verified Google ID token",
+    )
+    def post(self, request):
+        credential = (request.data.get("credential") or request.data.get("id_token") or "").strip()
+        if not credential:
+            return Response({"detail": "Google credential token is required."}, status=status.HTTP_400_BAD_REQUEST)
+
+        # Verify Google ID token directly with Google's tokeninfo endpoint
+        url = f"https://oauth2.googleapis.com/tokeninfo?id_token={urllib.parse.quote(credential)}"
+        try:
+            with urllib.request.urlopen(url, timeout=10) as resp:
+                token_info = json.loads(resp.read().decode("utf-8"))
+        except Exception:
+            return Response(
+                {"detail": "Could not verify Google sign-in token. Please try again."},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+
+        expected_aud = getattr(settings, "GOOGLE_CLIENT_ID", "").strip()
+        if expected_aud and token_info.get("aud") != expected_aud:
+            return Response(
+                {"detail": "Invalid Google client audience."},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+
+        if str(token_info.get("email_verified", "")).lower() != "true":
+            return Response(
+                {"detail": "Your Google email address is not verified."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        email = (token_info.get("email") or "").strip().lower()
+        full_name = (token_info.get("name") or email.split("@")[0] or "TZChat User").strip()
+        if not email:
+            return Response({"detail": "Google account did not provide an email."}, status=status.HTTP_400_BAD_REQUEST)
+
+        user = User.objects.filter(email=email).first()
+        if user:
+            if user.is_suspended:
+                return Response(
+                    {"detail": "Your account has been suspended. Contact support."},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+            if not user.is_verified:
+                user.is_verified = True
+                user.save(update_fields=["is_verified"])
+        else:
+            base_username = re.sub(r"[^a-z0-9_]", "", email.split("@")[0].lower())
+            if not base_username or not base_username[0].isalpha():
+                base_username = f"u{base_username}"
+            base_username = base_username[:22] or "tzuser"
+            username = base_username
+            while User.objects.filter(username=username).exists():
+                username = f"{base_username[:18]}_{secrets.randbelow(9000) + 1000}"
+
+            # Generate unique placeholder phone so unique constraint is satisfied safely
+            placeholder_phone = f"+000{secrets.randbelow(900000000) + 100000000}"
+            while User.objects.filter(phone_number=placeholder_phone).exists():
+                placeholder_phone = f"+000{secrets.randbelow(900000000) + 100000000}"
+
+            user = User(
+                username=username,
+                email=email,
+                full_name=full_name[:150],
+                phone_number=placeholder_phone,
+                is_verified=True,
+            )
+            user.set_unusable_password()
+            user.save()
+
+        refresh = RefreshToken.for_user(user)
+        response = Response(
+            {
+                "message": "Signed in with Google.",
+                "user": UserAccountSerializer(user).data,
+                "access": str(refresh.access_token),
+                "refresh": str(refresh),
+            },
+            status=status.HTTP_200_OK,
         )
         _set_refresh_cookie(response, str(refresh))
         return response
@@ -115,7 +315,7 @@ class LoginView(APIView):
         responses={
             200: OpenApiResponse(description="Login successful; returns access token and sets HttpOnly refresh cookie"),
             400: OpenApiResponse(description="Invalid credentials"),
-            403: OpenApiResponse(description="Account is suspended"),
+            403: OpenApiResponse(description="Account is suspended or email not verified"),
         },
     )
     def post(self, request):
@@ -127,6 +327,18 @@ class LoginView(APIView):
         if user.is_suspended:
             return Response(
                 {"detail": "Your account has been suspended. Contact support."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        if not user.is_verified and not user.is_superuser and user.role == User.ROLE_USER:
+            if not cache.get(_otp_cache_key(user.email)):
+                _issue_verification_otp(user)
+            return Response(
+                {
+                    "detail": "Please verify your email with the 6-digit code sent to your inbox.",
+                    "requires_verification": True,
+                    "email": user.email,
+                },
                 status=status.HTTP_403_FORBIDDEN,
             )
 
